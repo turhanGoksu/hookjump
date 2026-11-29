@@ -128,8 +128,11 @@ paused.
 | ⌥F | jump to the best part |
 | ⌥D | pin the spot that is playing |
 
-After a key, a line opens next to the hook for 3 seconds: `●` is where the
-song is, `◆` where it jumps, `◉` both at once, `✕` nowhere to jump.
+After a key, a strip of the sea opens under the hook for a few seconds and
+shows what happened: the float slides to the hook, a new pin's hook comes
+down, or the float shakes and the strip says why there is nowhere to jump.
+It never takes the focus, lets clicks through, and does not show over
+full-screen apps.
 
 Click the hook for its menu. At the top, the song is drawn as a line with
 what hookjump learned on it: ticks above where you rewound to, ticks below

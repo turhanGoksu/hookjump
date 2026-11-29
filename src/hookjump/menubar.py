@@ -1,4 +1,4 @@
-"""The menu bar app: the hook, the line, the hotkeys and door 2 around a booth.
+"""The menu bar app: the hook, the strip, the hotkeys and door 2 around a booth.
 
 Everything runs on the main thread: a one-second timer ticks the booth, the
 hotkeys and the door call jump and pin, and the menu is filled just before it
@@ -14,7 +14,6 @@ from pathlib import Path
 from AppKit import (
     NSAlert,
     NSApplication,
-    NSFont,
     NSMakeRect,
     NSMenu,
     NSMenuItem,
@@ -25,19 +24,20 @@ from AppKit import (
 from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 from PyObjCTools import AppHelper
 
-from hookjump import app_bundle
+from hookjump import app_bundle, strip
 from hookjump.adapters.carbon_hotkeys import CarbonHotkeys, HotkeyError
 from hookjump.adapters.spotify import Spotify, SpotifyNotInstalled
 from hookjump.adapters.storage import Store, default_path
 from hookjump.booth import Booth
 from hookjump.core.heatmap import favorite
 from hookjump.door import DoorKeeper, knock
-from hookjump.face import Frame, Mood
+from hookjump.face import Mood
 from hookjump.icon import hook_icon
 from hookjump.recorder import record
 from hookjump.shortcut import DEFAULTS, Shortcut, pairs_to_try
 from hookjump.sleeve import Sleeve, sleeve_for
 from hookjump.sleeve_view import HEIGHT, WIDTH, SleeveView
+from hookjump.strip_view import StripWindow
 from hookjump.words import (
     NOTHING_KEPT,
     NOTHING_LEAVES,
@@ -108,7 +108,6 @@ class MenuBar:
         self._player_problem: str | None = None
         self._hotkey_problem: str | None = None
         self._last_answer: str | None = None
-        self._generation = 0
         self._mood: Mood | None = None
         self._keep: list[NSObject] = []  # Objective-C targets must stay alive
         # Targets of the current menu only: replaced at every fill, so opening
@@ -119,9 +118,8 @@ class MenuBar:
         self._item = NSStatusBar.systemStatusBar().statusItemWithLength_(
             NSVariableStatusItemLength
         )
-        button = self._item.button()
-        button.setImagePosition_(2)  # the icon left of the line
-        button.setFont_(NSFont.monospacedSystemFontOfSize_weight_(12.0, 0.0))
+        self._item.button().setImagePosition_(1)  # the hook alone: NSImageOnly
+        self._strip = StripWindow()
         self._menu = NSMenu.alloc().init()
         watch = _MenuWatch.alloc().initWithOwner_(self)
         self._keep.append(watch)
@@ -179,7 +177,7 @@ class MenuBar:
         self._last_answer = describe_jump(
             result.status.value, result.target_ms, landing
         )
-        self._play(jumped.frames)
+        self._show_strip(strip.for_jump(jumped))
         return {
             "status": result.status.value,
             "target_ms": result.target_ms,
@@ -212,18 +210,11 @@ class MenuBar:
             self._item.button().setImage_(hook_icon(mood))
             self._mood = mood
 
-    def _play(self, frames: list[Frame]) -> None:
-        self._generation += 1
-        mine = self._generation
-
-        def show(index: int) -> None:
-            if mine != self._generation or index == len(frames):
-                return
-            text = frames[index].text
-            self._item.button().setTitle_(f" {text}" if text else "")
-            AppHelper.callLater(frames[index].seconds, show, index + 1)
-
-        show(0)
+    def _show_strip(self, scene: strip.Scene) -> None:
+        # Not over the open menu, which hangs from the hook too; its first line
+        # says what happened anyway.
+        if not self.menu_open:
+            self._strip.show(scene, self._item.button())
 
     # The menu: the record sleeve, then what can be done with it -------------
 
@@ -356,7 +347,7 @@ class MenuBar:
         exact = bool(pinned.pin and pinned.pin.typed)
         self._last_answer = describe_pin(at_ms, exact)
         self._show_mood(self._booth.mood())
-        self._play(pinned.frames)
+        self._show_strip(strip.for_pin(pinned))
         return {"pinned_ms": at_ms}
 
     def _remove_pin(self, track: str) -> None:

@@ -58,7 +58,7 @@ def test_nothing_known_is_no_data_and_nothing_moves(rig: Rig) -> None:
     jumped = rig.booth.jump()
     assert jumped.result.status is Status.NO_DATA and jumped.landing is None
     assert rig.player.places == 0
-    assert jumped.frames[0].text.endswith("✕")
+    assert jumped.reading is not None and jumped.reading.position_ms == 30000
 
 
 def test_two_listens_teach_the_favorite(rig: Rig) -> None:
@@ -97,9 +97,9 @@ def test_with_spotify_closed_nothing_happens_and_it_says_so(rig: Rig) -> None:
     rig.player.running = False
     jumped = rig.booth.jump()
     assert jumped.result.status is Status.PLAYER_UNAVAILABLE
-    assert jumped.frames[0].text == "✕"
+    assert jumped.reading is None
     pinned = rig.booth.pin()
-    assert pinned.pin is None and pinned.frames[0].text == "✕"
+    assert pinned.pin is None and pinned.reading is None
 
 
 def test_the_moods(rig: Rig) -> None:

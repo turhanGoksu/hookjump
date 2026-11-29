@@ -13,7 +13,7 @@ from hookjump.adapters.turntable import Reading, Turntable
 from hookjump.core.heatmap import favorite
 from hookjump.core.models import Favorite, JumpResult, Pin, Status
 from hookjump.core.target import choose
-from hookjump.face import Frame, Mood, jump_frames, mood, pin_frames
+from hookjump.face import Mood, mood
 from hookjump.playback import Ear, Landing, Needle, unix_ms
 
 PURGE_EVERY_MS = 60 * 60 * 1000
@@ -23,13 +23,13 @@ PURGE_EVERY_MS = 60 * 60 * 1000
 class Jumped:
     result: JumpResult
     landing: Landing | None  # None when nothing was moved
-    frames: list[Frame]
+    reading: Reading | None  # the song as it was when the jump was asked for
 
 
 @dataclass(frozen=True)
 class Pinned:
     pin: Pin | None  # None: nothing is playing, so nothing was pinned
-    frames: list[Frame]
+    reading: Reading | None  # the song it was asked for on
 
 
 @dataclass(frozen=True)
@@ -80,8 +80,7 @@ class Booth:
     def jump(self) -> Jumped:
         reading = self._turntable.read()
         if reading is None or reading.track_id is None:
-            result = JumpResult(Status.PLAYER_UNAVAILABLE)
-            return Jumped(result, None, jump_frames(None, None, result, None))
+            return Jumped(JumpResult(Status.PLAYER_UNAVAILABLE), None, reading)
         track = reading.track_id
         result = choose(
             track_loaded=True,
@@ -91,15 +90,13 @@ class Booth:
         landing = None
         if result.target_ms is not None:
             landing = self._needle.drop(track, result.target_ms)
-        frames = jump_frames(reading.position_ms, reading.duration_ms, result, landing)
-        return Jumped(result, landing, frames)
+        return Jumped(result, landing, reading)
 
     def pin(self) -> Pinned:
         """Pin where the playing track is now (the pin hotkey)."""
         reading = self._turntable.read()
         if reading is None or reading.track_id is None or reading.position_ms is None:
-            nothing = JumpResult(Status.PLAYER_UNAVAILABLE)
-            return Pinned(None, jump_frames(None, None, nothing, None))
+            return Pinned(None, reading)
         return self._pin(reading, Pin(reading.position_ms, typed=False))
 
     def pin_at(self, position_ms: int, exact: bool = True) -> Pinned:
@@ -108,8 +105,7 @@ class Booth:
         jump lands early, as for the hotkey)."""
         reading = self._turntable.read()
         if reading is None or reading.track_id is None:
-            nothing = JumpResult(Status.PLAYER_UNAVAILABLE)
-            return Pinned(None, jump_frames(None, None, nothing, None))
+            return Pinned(None, reading)
         return self._pin(reading, Pin(position_ms, typed=exact))
 
     def mood(self) -> Mood:
@@ -149,10 +145,6 @@ class Booth:
 
     def _pin(self, reading: Reading, pin: Pin) -> Pinned:
         assert reading.track_id is not None
-        old = self._store.pin(reading.track_id)
         self._store.set_pin(reading.track_id, pin)
         self._name(reading)
-        frames = pin_frames(
-            reading.position_ms, reading.duration_ms, old.at_ms if old else None
-        )
-        return Pinned(pin, frames)
+        return Pinned(pin, reading)
