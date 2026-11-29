@@ -5,12 +5,19 @@
 #
 # It creates no release and writes nothing to the repository: the maintainer
 # creates the release from the existing tag and attaches the files, in the
-# order windows/release/RELEASING.md gives.
+# order windows/release/RELEASING.md gives. Run by hand from a branch, it
+# makes the same files as a trial, with no tag.
 name: Windows release
 
 on:
   push:
     tags: ["windows-v*"]
+  # A trial build from a branch, to compare with a build on another machine.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, for example 0.1.0"
+        required: true
 
 permissions:
   contents: read
@@ -39,9 +46,13 @@ jobs:
         run: dotnet restore Hookjump.slnx --locked-mode
       - name: The tests, on the code being released
         run: dotnet test --solution Hookjump.slnx -c Release --no-restore
-      - name: Pack (the version is the tag's, windows-v0.1.0 gives 0.1.0)
+      - name: Pack (the version is the tag's, windows-v0.1.0 gives 0.1.0, or the one asked for)
         shell: pwsh
-        run: dotnet run release/pack.cs -- ($env:GITHUB_REF_NAME -replace '^windows-v', '')
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          $version = if ($env:ASKED) { $env:ASKED } else { $env:GITHUB_REF_NAME -replace '^windows-v', '' }
+          dotnet run release/pack.cs -- $version
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
@@ -54,4 +65,11 @@ jobs:
           path: |
             windows/artifacts/hookjump-windows-*.zip
             windows/artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+      # The debug files that match the exe: not shipped, but they tell how it
+      # was built, and read a crash report against it.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.ref_name }}-debug-files
+          path: windows/artifacts/publish/*.pdb
           if-no-files-found: error
