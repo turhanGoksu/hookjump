@@ -389,5 +389,5 @@ hookjump's own code, not Spotify.
 
 ## License
 
-[Apache-2.0](LICENSE). The Android and Windows apps include the Barlow
-Condensed and IBM Plex Mono fonts, under the SIL Open Font License.
+[Apache-2.0](LICENSE). The macOS, Android and Windows apps include the
+Barlow Condensed and IBM Plex Mono fonts, under the SIL Open Font License.

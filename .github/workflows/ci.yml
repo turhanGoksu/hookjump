@@ -86,6 +86,12 @@ jobs:
           source = files("hookjump") / "launcher" / "launcher.c"
           assert source.is_file(), source
           print("launcher source shipped:", source)
+          from hookjump.fonts import FACES
+          for file, _name in FACES.values():
+              assert (files("hookjump") / "fonts" / file).is_file(), file
+          for licence in ("BarlowCondensed-OFL.txt", "IBMPlexMono-OFL.txt"):
+              assert (files("hookjump") / "fonts" / "licenses" / licence).is_file(), licence
+          print("fonts and their licences shipped")
           '
 
   android:

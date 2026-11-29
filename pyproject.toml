@@ -33,6 +33,8 @@ classifiers = [
 dependencies = [
     "pyobjc-core>=12.2; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa>=12.2; sys_platform == 'darwin'",
+    # Loads the phone's typefaces for hookjump alone (hookjump.fonts).
+    "pyobjc-framework-CoreText>=12.2; sys_platform == 'darwin'",
 ]
 
 [project.urls]
@@ -46,11 +48,18 @@ hookjump = "hookjump.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/hookjump"]
 
+# The phone's typefaces and their licences, from their one copy in the
+# repository, as the Windows app takes them too (hookjump.fonts).
+[tool.hatch.build.targets.wheel.force-include]
+"android/app/src/main/res/font" = "hookjump/fonts"
+"android/app/src/main/assets/licenses" = "hookjump/fonts/licenses"
+
 [tool.hatch.build.targets.sdist]
 # Anchored with "/": a bare "README.md" would also take eval/README.md.
 include = [
     "/src/hookjump", "/spec", "/LICENSE", "/README.md", "/CHANGELOG.md",
     "/pyproject.toml",
+    "/android/app/src/main/res/font", "/android/app/src/main/assets/licenses",
 ]
 
 [tool.pytest.ini_options]
