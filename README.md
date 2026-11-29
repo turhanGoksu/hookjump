@@ -27,7 +27,7 @@
 | **Latest** | 0.2.0 | 0.1.0 | 0.1.0 |
 | **You need** | macOS 13 or later and the Spotify desktop app | Android 8.0 or later and the Spotify app | Windows 11 on x64 and Spotify (Microsoft Store or spotify.com) |
 | **Get it from** | PyPI: `pipx install hookjump` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.apk` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.zip` |
-| **Jump · Pin** | ⌥F · ⌥D | buttons in the notification and on the screen | Ctrl+Alt+F · Ctrl+Alt+D |
+| **Jump · Pin** | ⌥F · ⌥D | buttons in the notification and on the screen; a double press of the side button jumps | Ctrl+Alt+F · Ctrl+Alt+D |
 | **Steps** | [Install on macOS](#install-on-macos) | [Install on Android](#install-on-android) | [Install on Windows](#install-on-windows) |
 
 ## How it works
@@ -226,11 +226,11 @@ You need Android 8.0 or later and the Spotify app.
   line to pin that second.
 - **Jump** and **Pin** are on the screen and in hookjump's notification,
   which works on the lock screen too.
-- Opening hookjump while Spotify plays jumps instead of showing the screen.
-  Set a key to open hookjump (on Samsung phones: Settings › Advanced
-  features › Side button › Double press › Open app) and that key jumps.
-  Samsung phones ask to unlock first; while locked, use the notification's
-  Jump.
+- **Double-press the side button to jump.** Opening hookjump while Spotify
+  plays jumps instead of showing the screen, so a key that opens hookjump
+  becomes a jump key. On Samsung phones: Settings › Advanced features › Side
+  button › Double press › Open app › hookjump. Samsung phones ask to unlock
+  first; while locked, use the notification's Jump.
 - The logbook (top right): pin at a typed time, forget the song or stop
   tracking it, pause learning, see what hookjump keeps, delete everything.
 - Some phones stop apps in the background to save battery. If hookjump
