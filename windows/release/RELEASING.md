@@ -19,10 +19,12 @@ without them.
    `hookjump-windows-0.1.0-x64.zip` and `SHA256SUMS.txt`. GitHub keeps
    artifacts for a limited time, so attach them soon.
 4. Check them. Optional, but this is what lets an unsigned exe be trusted:
-   - Build the same tag here, from a clean checkout of it, in `windows/`:
+   - Build the same tag here, from a clean checkout of it cloned from
+     GitHub (the build records the repository's address, so `origin` must be
+     https://github.com/turhanGoksu/hookjump), in `windows/`:
      `dotnet run release/pack.cs -- 0.1.0`, then compare
      `artifacts/SHA256SUMS.txt` with the downloaded one. The same commit
-     gives the same bytes.
+     gives the same bytes on any machine, in any language of Windows.
    - `gh attestation verify hookjump-windows-0.1.0-x64.zip --repo turhanGoksu/hookjump`
      confirms that this repository's workflow built the zip.
 5. On GitHub, Releases › Draft a new release: choose the existing tag

@@ -41,9 +41,15 @@ var commit = Run("git", "rev-parse", "HEAD");
 var dated = DateTimeOffset.FromUnixTimeSeconds(long.Parse(Run("git", "log", "-1", "--format=%ct")));
 var dirty = Run("git", "status", "--porcelain").Length > 0;
 
+// The build may not depend on the machine's language: on a Turkish Windows the
+// SDK writes the "windows" in its WINDOWS10_0_..._OR_GREATER symbols with a
+// dotted capital İ, which goes into the debug file and so into the exe's ids.
+// Invariant globalization, in fresh build processes, gives every machine the
+// same symbols.
 Run(
     "dotnet", "publish", "App/App.csproj", "-c", "Release", "-r", "win-x64", "--self-contained", "true",
-    "-p:RestoreLockedMode=true", "-p:ContinuousIntegrationBuild=true", $"-p:Version={version}", "-o", publish, "--nologo");
+    "-p:RestoreLockedMode=true", "-p:ContinuousIntegrationBuild=true", $"-p:Version={version}", "-o", publish, "--nologo",
+    "--disable-build-servers");
 
 // Only what is meant to ship: a publish that grows another file must be looked at first.
 var published = Directory.GetFiles(publish).Select(f => Path.GetFileName(f)).Where(f => !f.EndsWith(".pdb", StringComparison.Ordinal))
@@ -104,6 +110,7 @@ return 0;
 static string Run(string file, params string[] arguments)
 {
     var start = new ProcessStartInfo(file) { RedirectStandardOutput = true, UseShellExecute = false };
+    start.Environment["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1";
     foreach (var argument in arguments) start.ArgumentList.Add(argument);
     using var process = Process.Start(start)!;
     var text = process.StandardOutput.ReadToEnd();
