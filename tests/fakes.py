@@ -16,11 +16,16 @@ class FakeTurntable:
         self.lands_off_by = 0
         self.switch_to: str | None = None  # the listener changes track first
         self.places = 0
+        self.controls: list = []  # the song buttons pressed, in order
 
     def read(self) -> Reading | None:
         if not self.running:
             return None
         return Reading(self.track, "Title", "Artist", 240000, True, self.position_ms)
+
+    def control(self, what) -> None:
+        if self.running:
+            self.controls.append(what)
 
     def place(self, track_id: str, position_ms: int) -> bool:
         self.places += 1

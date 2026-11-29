@@ -9,7 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from hookjump.adapters.storage import Store
-from hookjump.adapters.turntable import Reading, Turntable
+from hookjump.adapters.turntable import Reading, SongControl, Turntable
+from hookjump.chart import Chart, chart_for
 from hookjump.core.heatmap import favorite
 from hookjump.core.models import Favorite, JumpResult, Pin, Status
 from hookjump.core.target import choose
@@ -56,7 +57,8 @@ class Booth:
         self._needle = Needle(turntable, self._ear)
         self._track: str | None = None  # the track of the listen going on
         self._purged_at = 0
-        self.reading: Reading | None = None  # the latest, for the menu
+        self.reading: Reading | None = None  # the latest, for the menu and the panel
+        self._read_at = clock()  # when it was read, so the panel's float moves on
         # Samples left from the last run belong to listens that are over.
         store.process()
 
@@ -64,6 +66,7 @@ class Booth:
         """Listen once; call about every second while the app runs."""
         before = self.reading
         self.reading, sample = self._ear.listen()
+        self._read_at = self._clock()
         sample_id = self._store.add_sample(sample)
         if sample.track_id != self._track:
             # A new track: the listen before it is over, so learn from it. The
@@ -107,6 +110,27 @@ class Booth:
         if reading is None or reading.track_id is None:
             return Pinned(None, reading)
         return self._pin(reading, Pin(position_ms, typed=exact))
+
+    def chart(self) -> Chart | None:
+        """The playing song for the sea panel; None with nothing to draw."""
+        reading = self.reading
+        if reading is None or reading.track_id is None:
+            return None
+        track = reading.track_id
+        seeks = self._store.seeks(track)
+        return chart_for(
+            reading,
+            self._read_at,
+            self._store.pin(track),
+            favorite(seeks),
+            seeks,
+            ignored=self._store.is_ignored(track),
+            learning_paused=self._store.learning_paused(),
+        )
+
+    def control(self, what: SongControl) -> None:
+        """One of the panel's song buttons: the player's own, as on the phone."""
+        self._turntable.control(what)
 
     def mood(self) -> Mood:
         track = self.reading.track_id if self.reading else None

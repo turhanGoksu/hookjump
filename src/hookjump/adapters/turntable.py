@@ -16,6 +16,7 @@ Every turntable keeps three promises:
 """
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Protocol
 
 
@@ -31,6 +32,14 @@ class Reading:
     position_ms: int | None
 
 
+class SongControl(Enum):
+    """The song buttons, as on the phone: the player does what its own would."""
+
+    PREVIOUS = "previous track"
+    PLAY_PAUSE = "playpause"
+    NEXT = "next track"
+
+
 class Turntable(Protocol):
     name: str  # for messages, such as "Spotify"
 
@@ -40,4 +49,8 @@ class Turntable(Protocol):
 
     def place(self, track_id: str, position_ms: int) -> bool:
         """Move the playhead if ``track_id`` is still loaded; False if not."""
+        ...
+
+    def control(self, what: SongControl) -> None:
+        """Press one of the player's own song buttons; nothing if it is closed."""
         ...

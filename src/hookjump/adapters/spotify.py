@@ -16,7 +16,7 @@ import math
 from AppKit import NSWorkspace
 from Foundation import NSAppleScript
 
-from hookjump.adapters.turntable import Reading
+from hookjump.adapters.turntable import Reading, SongControl
 
 BUNDLE_ID = "com.spotify.client"
 _TIMEOUT_S = 2  # a hung Spotify must not freeze polling (the default is 2 min)
@@ -54,6 +54,14 @@ tell application id "{bundle}"
 end tell
 return true
 """
+_CONTROL = """
+if application id "{bundle}" is not running then return
+tell application id "{bundle}"
+    with timeout of {timeout} seconds
+        {command}
+    end timeout
+end tell
+"""
 
 # Apple event error numbers.
 _NOT_PERMITTED = -1743  # the listener has not allowed hookjump to control Spotify
@@ -85,6 +93,7 @@ class Spotify:
         self._poll = _compile(_POLL)
         self._track = _compile(_TRACK)
         self._known: tuple[str, str | None, str | None, int | None] | None = None
+        self._controls: dict[SongControl, NSAppleScript] = {}
 
     def read(self) -> Reading | None:
         result = _run(self._poll)
@@ -108,6 +117,14 @@ class Spotify:
         )
         result = _run(_compile(source))
         return result is not None and result.booleanValue()
+
+    def control(self, what: SongControl) -> None:
+        if what not in self._controls:
+            source = _CONTROL.format(
+                bundle=BUNDLE_ID, timeout=_TIMEOUT_S, command=what.value
+            )
+            self._controls[what] = _compile(source)
+        _run(self._controls[what])
 
     def _details(self, track_id: str) -> tuple[str | None, str | None, int | None]:
         if self._known is None or self._known[0] != track_id:

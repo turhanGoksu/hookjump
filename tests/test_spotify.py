@@ -11,7 +11,7 @@ from Foundation import NSAppleEventDescriptor  # noqa: E402
 
 from hookjump.adapters import spotify  # noqa: E402
 from hookjump.adapters.spotify import Spotify  # noqa: E402
-from hookjump.adapters.turntable import Reading  # noqa: E402
+from hookjump.adapters.turntable import Reading, SongControl  # noqa: E402
 
 
 def text(value: str) -> NSAppleEventDescriptor:
@@ -151,3 +151,17 @@ def test_a_spotify_that_quit_or_hangs_gives_no_reading(number: int) -> None:
 def test_other_errors_are_not_hidden() -> None:
     with pytest.raises(RuntimeError, match="did not answer"):
         spotify._run(FailingScript(-10000))
+
+
+def test_a_song_button_is_one_apple_event(monkeypatch: pytest.MonkeyPatch) -> None:
+    sources: list[str] = []
+    runs: list[object] = []
+    monkeypatch.setattr(spotify, "_compile", lambda s: sources.append(s) or s)
+    monkeypatch.setattr(spotify, "_run", runs.append)
+    player = Spotify.__new__(Spotify)
+    player._controls = {}
+    player.control(SongControl.NEXT)
+    player.control(SongControl.NEXT)  # compiled once, sent each time
+    assert len(sources) == 1 and len(runs) == 2
+    assert "next track" in sources[0]
+    assert "is not running then return" in sources[0]  # never starts Spotify

@@ -6,6 +6,7 @@ import pytest
 from fakes import FakeTurntable, ManualClock
 
 from hookjump.adapters.storage import Store
+from hookjump.adapters.turntable import SongControl
 from hookjump.booth import PURGE_EVERY_MS, Booth
 from hookjump.core.models import Pin, PlaybackSample, Status
 from hookjump.face import Mood
@@ -173,3 +174,24 @@ def test_the_records_say_what_is_kept_song_by_song(rig: Rig) -> None:
     assert another.pin == Pin(40000, typed=False) and another.favorite is None
     assert (title.favorite.target_ms, title.seeks, title.listens) == (105000, 2, 2)
     assert unnamed.ignored and (unnamed.seeks, unnamed.pin) == (0, None)
+
+
+def test_the_chart_draws_the_playing_song_with_its_pin(rig: Rig) -> None:
+    rig.play("a", [30000])
+    rig.booth.pin_at(83000)
+    chart = rig.booth.chart()
+    assert chart is not None
+    assert (chart.title, chart.hook_ms, chart.pinned) == ("Title", 83000, True)
+    assert chart.position_ms == 30000
+
+
+def test_no_chart_with_spotify_closed(rig: Rig) -> None:
+    rig.player.running = False
+    rig.booth.tick()
+    assert rig.booth.chart() is None
+
+
+def test_the_song_buttons_go_to_the_player(rig: Rig) -> None:
+    rig.booth.control(SongControl.NEXT)
+    rig.booth.control(SongControl.PLAY_PAUSE)
+    assert rig.player.controls == [SongControl.NEXT, SongControl.PLAY_PAUSE]
