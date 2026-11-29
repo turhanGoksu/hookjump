@@ -14,14 +14,26 @@ A released version is never changed: fixes ship as a new version.
 - The phone's colors and typefaces, Barlow Condensed and IBM Plex Mono
   (SIL Open Font License), shipped with the package and loaded for hookjump
   alone, so the Mac looks like the Android and Windows apps.
+- Song buttons (previous, play or pause, next) in the sea panel.
 
 ### Changed
+
+- A click on the hook opens a sea panel, as on Windows: the song as a line
+  through the phone's water, where you rewound to and skipped to, the hook
+  and its words, with Jump, Pin and the song buttons; a click on the line
+  pins that second. The menu opens with a right click or a Control-click,
+  and the line at its top moved into the panel.
 
 - After ⌥F or ⌥D, a strip of the phone's sea under the hook shows what
   happened, as on Windows: the float slides to the hook, a new pin's hook
   comes down, or the strip says why there is nowhere to jump. It replaces
   the line of symbols that opened next to the hook, so the menu bar stays
   narrow, also beside a MacBook's notch.
+
+### Fixed
+
+- A click on the line at exactly half a second pins the later second, as
+  on the phone and on Windows; it was rounded to even.
 
 ## [0.2.0] - 2026-11-09
 

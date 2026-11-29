@@ -134,10 +134,13 @@ down, or the float shakes and the strip says why there is nowhere to jump.
 It never takes the focus, lets clicks through, and does not show over
 full-screen apps.
 
-Click the hook for its menu. At the top, the song is drawn as a line with
-what hookjump learned on it: ticks above where you rewound to, ticks below
-where you skipped to, `◆` the hook, `●` playback. Click the line to pin that
-second. Below it:
+**Click the hook** for the panel: the song as a line through the water,
+where you rewound to above it, where you skipped to below it, the hook where
+Jump goes, the float where the song is. Click the line to pin that second.
+Jump, Pin and the song buttons (previous, play or pause, next) are there
+too; Tab, Return and Space work them, and Esc closes it.
+
+**Right-click the hook** (or Control-click it) for the menu:
 
 - **This Song:** pin at a typed time, remove the pin, forget the song, or
   stop learning from it (a pin still works);

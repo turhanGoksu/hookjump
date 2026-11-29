@@ -14,6 +14,7 @@ import math
 from dataclasses import dataclass
 
 from hookjump.booth import Jumped, Pinned
+from hookjump.placement import under_hook
 from hookjump.playback import Landing
 from hookjump.words import describe_jump, describe_pin
 
@@ -23,8 +24,6 @@ _MOVE_START, _MOVE_LENGTH = 0.1, 0.7
 NO_SONG = "hookjump"  # the title when no song can be named
 
 WIDTH, HEIGHT = 320.0, 108.0  # points
-_GAP = 6.0  # between the menu bar and the strip
-_MARGIN = 8.0  # kept from the screen's edges
 
 
 @dataclass(frozen=True)
@@ -133,12 +132,11 @@ def at(scene: Scene, t: float, still: bool = False) -> Frame:
 def place(
     hook_right: float, screen_left: float, screen_right: float, below_menu_bar: float
 ) -> tuple[float, float]:
-    """Where the strip's lower left corner goes, in macOS screen points (y
-    upwards): just under the menu bar, its right edge under the hook's right
-    edge, and kept on the screen."""
-    x = min(hook_right, screen_right - _MARGIN) - WIDTH
-    x = max(x, screen_left + _MARGIN)
-    return x, below_menu_bar - _GAP - HEIGHT
+    """Where the strip's lower left corner goes: just under the hook
+    (hookjump.placement)."""
+    return under_hook(
+        hook_right, screen_left, screen_right, below_menu_bar, WIDTH, HEIGHT
+    )
 
 
 def _ease_out(x: float) -> float:

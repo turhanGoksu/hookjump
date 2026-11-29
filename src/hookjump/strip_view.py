@@ -11,7 +11,6 @@ import time
 import objc
 from AppKit import (
     NSBackingStoreBuffered,
-    NSBezierPath,
     NSColor,
     NSMakeRect,
     NSPanel,
@@ -66,9 +65,7 @@ class StripView(NSView):
             return
         width, height = strip.WIDTH, strip.HEIGHT
         # The water, with rounded corners and a contour line round it.
-        shape = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-            NSMakeRect(0.5, 0.5, width - 1, height - 1), _RADIUS, _RADIUS
-        )
+        shape = draw.rounded(0.5, 0.5, width - 1, height - 1, _RADIUS)
         draw.color(sea.WATER).setFill()
         shape.fill()
         draw.stroke(shape, sea.CONTOUR, 1)
@@ -91,7 +88,7 @@ class StripView(NSView):
             # The line: solid to the hook, dotted after it, as on the phone.
             draw.line(_LEFT, _LINE_Y, hook_x, _LINE_Y, sea.INK, 2)
             if hook_x < _RIGHT:
-                draw.line(hook_x, _LINE_Y, _RIGHT, _LINE_Y, sea.INK, 2, dotted=True)
+                draw.line(hook_x, _LINE_Y, _RIGHT, _LINE_Y, sea.INK, 2, dots=(2, 5))
 
             float_x = None
             if moment.float_ms is not None:

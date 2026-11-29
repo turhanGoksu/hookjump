@@ -1,4 +1,5 @@
-"""The menu bar app: the hook, the strip, the hotkeys and door 2 around a booth.
+"""The menu bar app: the hook, its panel and menu, the strip, the hotkeys and
+door 2 around a booth.
 
 Everything runs on the main thread: a one-second timer ticks the booth, the
 hotkeys and the door call jump and pin, and the menu is filled just before it
@@ -13,7 +14,12 @@ from pathlib import Path
 
 from AppKit import (
     NSAlert,
+    NSApp,
     NSApplication,
+    NSEventMaskLeftMouseDown,
+    NSEventMaskRightMouseDown,
+    NSEventModifierFlagControl,
+    NSEventTypeRightMouseDown,
     NSMakeRect,
     NSMenu,
     NSMenuItem,
@@ -28,15 +34,15 @@ from hookjump import app_bundle, strip
 from hookjump.adapters.carbon_hotkeys import CarbonHotkeys, HotkeyError
 from hookjump.adapters.spotify import Spotify, SpotifyNotInstalled
 from hookjump.adapters.storage import Store, default_path
+from hookjump.adapters.turntable import SongControl
 from hookjump.booth import Booth
-from hookjump.core.heatmap import favorite
 from hookjump.door import DoorKeeper, knock
 from hookjump.face import Mood
 from hookjump.icon import hook_icon
+from hookjump.panel import Part
+from hookjump.panel_view import SeaPanel
 from hookjump.recorder import record
 from hookjump.shortcut import DEFAULTS, Shortcut, pairs_to_try
-from hookjump.sleeve import Sleeve, sleeve_for
-from hookjump.sleeve_view import HEIGHT, WIDTH, SleeveView
 from hookjump.strip_view import StripWindow
 from hookjump.words import (
     NOTHING_KEPT,
@@ -56,6 +62,11 @@ _DEFAULTS = DEFAULTS
 _ACCESSORY = 1  # NSApplicationActivationPolicyAccessory: no Dock icon
 _FIRST_BUTTON = 1000  # NSAlertFirstButtonReturn
 _CRITICAL = 2  # NSAlertStyleCritical
+_SONG_BUTTONS = {
+    Part.PREVIOUS: SongControl.PREVIOUS,
+    Part.PLAY_PAUSE: SongControl.PLAY_PAUSE,
+    Part.NEXT: SongControl.NEXT,
+}
 
 
 class _Call(NSObject):
@@ -124,11 +135,15 @@ class MenuBar:
         watch = _MenuWatch.alloc().initWithOwner_(self)
         self._keep.append(watch)
         self._menu.setDelegate_(watch)
-        self._item.setMenu_(self._menu)
-        self._sleeve_view = SleeveView.alloc().initWithFrame_(
-            NSMakeRect(0, 0, WIDTH, HEIGHT)
-        )
-        self._sleeve_view.on_pick = self._pin_clicked
+        # A click on the hook opens the sea panel; a right click or a
+        # Control-click opens the menu, as on Windows.
+        self._panel = SeaPanel(self._panel_pressed)
+        clicks = _Call.alloc().initWithFunction_(self._hook_clicked)
+        self._keep.append(clicks)
+        button = self._item.button()
+        button.setTarget_(clicks)
+        button.setAction_("fire:")
+        button.sendActionOn_(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown)
 
         self._hotkeys: CarbonHotkeys | None = None
         try:
@@ -163,8 +178,8 @@ class MenuBar:
         except Exception:  # noqa: BLE001  one bad second must not stop the app
             traceback.print_exc()
         self._show_mood(Mood.RESTING if self._player_problem else self._booth.mood())
-        if self.menu_open:  # the ● moves along while the menu is open
-            self._sleeve_view.show(self._sleeve())
+        if self._panel.visible:  # the float moves along while the panel is open
+            self._panel.update(self._booth.chart())
 
     def jump(self) -> dict:
         try:
@@ -193,6 +208,7 @@ class MenuBar:
         return self._pinned(pinned)
 
     def quit(self) -> None:
+        self._panel.hide()
         if self._hotkeys:
             self._hotkeys.unbind_all()
         self._door.close()
@@ -211,26 +227,68 @@ class MenuBar:
             self._mood = mood
 
     def _show_strip(self, scene: strip.Scene) -> None:
-        # Not over the open menu, which hangs from the hook too; its first line
-        # says what happened anyway.
-        if not self.menu_open:
+        # While the panel is open, it says what happened itself. Not over the
+        # open menu either, which hangs from the hook too; its first line says
+        # what happened anyway.
+        if self._panel.visible:
+            self._panel.update(self._booth.chart())
+            self._panel.say(scene.words)
+        elif not self.menu_open:
             self._strip.show(scene, self._item.button())
 
-    # The menu: the record sleeve, then what can be done with it -------------
+    # The hook: a click opens the panel, a right click the menu -----------------
+
+    def _hook_clicked(self) -> None:
+        event = NSApp.currentEvent()
+        right = event is not None and (
+            event.type() == NSEventTypeRightMouseDown
+            or bool(event.modifierFlags() & NSEventModifierFlagControl)
+        )
+        if right:
+            self._panel.hide()
+            # Given the menu for this one click, the hook opens it as usual.
+            self._item.setMenu_(self._menu)
+            self._item.button().performClick_(None)
+            self._item.setMenu_(None)
+        else:
+            self._panel.toggle(
+                self._booth.chart(), self._key_words(), self._item.button()
+            )
+
+    def _key_words(self) -> tuple[str | None, str | None]:
+        """The jump and pin keys, for the panel's buttons; none when unbound."""
+        if self._hotkeys is None or self._hotkey_problem:
+            return None, None
+        return str(self.keys[0]), str(self.keys[1])
+
+    def _panel_pressed(self, part: Part, ms: int | None) -> None:
+        if part is Part.LINE and ms is not None:
+            self._pinned(self._booth.pin_at(ms, exact=False))
+        elif part is Part.REMOVE_PIN:
+            reading = self._booth.reading
+            if reading is not None and reading.track_id is not None:
+                self._remove_pin(reading.track_id)
+                self._panel.say(self._last_answer or "")
+        elif part is Part.JUMP:
+            self.jump()
+        elif part is Part.PIN:
+            self.pin()
+        elif part in _SONG_BUTTONS:
+            self._booth.control(_SONG_BUTTONS[part])
+            self.tick()  # the play button's sign follows soon
+        self._panel.update(self._booth.chart())
+
+    # The menu: what was last said, then what can be done -------------------
 
     def fill_menu(self) -> None:
         self._menu.removeAllItems()
         self._menu_targets = []
-        sleeve_item = NSMenuItem.alloc().init()
-        self._sleeve_view.show(self._sleeve())
-        sleeve_item.setView_(self._sleeve_view)
-        self._menu.addItem_(sleeve_item)
-
         notes = [self._last_answer, self._player_problem, self._hotkey_problem]
         for index, note in enumerate(notes):
             if note:
                 self._note(self._menu, note if index == 0 else f"⚠︎ {note}")
-        self._menu.addItem_(NSMenuItem.separatorItem())
+        if any(notes):
+            self._menu.addItem_(NSMenuItem.separatorItem())
 
         reading = self._booth.reading
         track = reading.track_id if reading else None
@@ -316,19 +374,7 @@ class MenuBar:
         menu.addItem_(NSMenuItem.separatorItem())
         self._note(menu, NOTHING_LEAVES)
 
-    def _sleeve(self) -> Sleeve | None:
-        reading = self._booth.reading
-        if reading is None or reading.track_id is None:
-            return None
-        seeks = self._store.seeks(reading.track_id)
-        return sleeve_for(
-            reading, self._store.pin(reading.track_id), favorite(seeks), seeks
-        )
-
     # What the menu does ---------------------------------------------------------
-
-    def _pin_clicked(self, ms: int) -> None:
-        self._pinned(self._booth.pin_at(ms, exact=False))
 
     def _pin_typed(self, track: str) -> None:
         text = self._ask("Pin at a time", "When does your favorite part start?")

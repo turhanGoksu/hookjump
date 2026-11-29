@@ -6,6 +6,7 @@ panel look alike on both. Coordinates go downwards, as in a flipped NSView.
 
 from AppKit import (
     NSBezierPath,
+    NSButtLineCapStyle,
     NSColor,
     NSFontAttributeName,
     NSForegroundColorAttributeName,
@@ -18,6 +19,9 @@ from AppKit import (
     NSRoundLineJoinStyle,
     NSStringDrawingTruncatesLastVisibleLine,
     NSStringDrawingUsesLineFragmentOrigin,
+    NSTextAlignmentCenter,
+    NSUnderlineStyleAttributeName,
+    NSUnderlineStyleSingle,
 )
 from Foundation import NSMakePoint, NSString
 
@@ -46,15 +50,29 @@ def line(
     y2: float,
     value: int,
     width: float,
-    dotted: bool = False,
+    dots: tuple[float, float] | None = None,
+    alpha: float = 1.0,
 ) -> None:
-    """A straight line; dotted: 2-point dots 5 points apart, as on the phone."""
+    """A straight line; ``dots``: dotted, so long and so far apart, in points."""
     path = NSBezierPath.bezierPath()
     path.moveToPoint_(NSMakePoint(x1, y1))
     path.lineToPoint_(NSMakePoint(x2, y2))
-    if dotted:
-        path.setLineDash_count_phase_([width, width * 2.5], 2, 0)
-    stroke(path, value, width)
+    if dots is None:
+        stroke(path, value, width, alpha)
+        return
+    # Square-ended dots, as Windows draws them; round ends would lengthen them.
+    path.setLineDash_count_phase_(list(dots), 2, 0)
+    path.setLineWidth_(width)
+    path.setLineCapStyle_(NSButtLineCapStyle)
+    color(value, alpha).setStroke()
+    path.stroke()
+
+
+def rounded(x: float, y: float, width: float, height: float, radius: float):
+    """A rectangle with round corners, as a path."""
+    return NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+        NSMakeRect(x, y, width, height), radius, radius
+    )
 
 
 def hook(hx: float, hy: float, scale: float, alpha: float = 1.0) -> None:
@@ -95,20 +113,40 @@ def float_(fx: float, fy: float, scale: float) -> None:
 
 
 def text(
-    words: str, font, box: tuple[float, float, float, float], value: int, one_line: bool
+    words: str,
+    font,
+    box: tuple[float, float, float, float],
+    value: int,
+    one_line: bool,
+    alpha: float = 1.0,
+    center: bool = False,
+    underline: bool = False,
 ) -> None:
     """Words in a box (x, y, width, height), cut with "…" when they do not fit."""
     style = NSMutableParagraphStyle.alloc().init()
     style.setLineBreakMode_(
         NSLineBreakByTruncatingTail if one_line else NSLineBreakByWordWrapping
     )
+    if center:
+        style.setAlignment_(NSTextAlignmentCenter)
     attributes = {
         NSFontAttributeName: font,
-        NSForegroundColorAttributeName: color(value),
+        NSForegroundColorAttributeName: color(value, alpha),
         NSParagraphStyleAttributeName: style,
     }
+    if underline:
+        attributes[NSUnderlineStyleAttributeName] = NSUnderlineStyleSingle
     NSString.stringWithString_(words).drawWithRect_options_attributes_(
         NSMakeRect(*box),
         NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine,
         attributes,
+    )
+
+
+def measure(words: str, font) -> float:
+    """How wide the words are in this font, in points."""
+    return (
+        NSString.stringWithString_(words)
+        .sizeWithAttributes_({NSFontAttributeName: font})
+        .width
     )
