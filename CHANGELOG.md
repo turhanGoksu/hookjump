@@ -9,6 +9,8 @@ A released version is never changed: fixes ship as a new version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
 ### Added
 
 - The phone's colors and typefaces, Barlow Condensed and IBM Plex Mono
@@ -123,7 +125,8 @@ The first release: Spotify on macOS.
 - spec/: the algorithms, the storage format and JSON test vectors, for
   implementations on other platforms.
 
-[Unreleased]: https://github.com/turhanGoksu/hookjump/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/turhanGoksu/hookjump/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/turhanGoksu/hookjump/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/turhanGoksu/hookjump/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/turhanGoksu/hookjump/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/turhanGoksu/hookjump/releases/tag/v0.1.0
