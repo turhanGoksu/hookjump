@@ -16,6 +16,10 @@
   <a href="#privacy">Privacy</a>
 </p>
 
+<p align="center">
+  <img src="https://github.com/turhanGoksu/hookjump/raw/main/docs/screenshots.png" width="860" alt="One song, The Emptiness Machine by Linkin Park, pinned at 1:07: hookjump's panel on macOS, its screen on Android and its panel on Windows">
+</p>
+
 > **Status:** early releases, used daily on its author's Mac and Android
 > phone; the Windows app was tried for a few days. Each platform's
 > compatibility table says what has and has not been tried.
