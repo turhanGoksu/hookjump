@@ -28,6 +28,7 @@ import app.hookjump.booth.describeTrackAgain
 /** The screen: the playing song as a fishing line, with Jump and Pin. */
 class MainActivity : ComponentActivity() {
     private val access = mutableStateOf(false)
+    private val startsWithPhone = mutableStateOf(false)
     private val chart = mutableStateOf<Chart?>(null)
     private val records = mutableStateOf<List<Record>>(emptyList())
     private val handler = Handler(Looper.getMainLooper())
@@ -62,22 +63,33 @@ class MainActivity : ComponentActivity() {
                 onRequest = ::handle,
                 records = records.value,
                 onLoadRecords = { Listener.records { records.value = it } },
+                startsWithPhone = startsWithPhone.value,
+                onStartWithPhone = { on ->
+                    Running.setStartsWithPhone(this, on)
+                    startsWithPhone.value = on
+                },
             )
         }
     }
 
     override fun onResume() {
         super.onResume()
+        Running.opened(this) // so the listener runs, until Quit or the phone restarts
+        startsWithPhone.value = Running.startsWithPhone(this)
         access.value = hasAccess()
         if (access.value && !Listener.connected) {
-            // After Quit the system keeps the listener unbound until asked.
+            // After Quit, or a start of the phone it does not start with, the
+            // system keeps the listener unbound until asked, or holds it
+            // bound but idle: then it is started here.
             val listener = ComponentName(this, Listener::class.java)
             NotificationListenerService.requestRebind(listener)
-            // After a force stop or cleared data Android does not bind the
-            // listener again by itself, even with access on. Turning the
-            // service off and on tells it the app changed, and it binds again.
-            for (state in listOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)) {
-                packageManager.setComponentEnabledSetting(listener, state, PackageManager.DONT_KILL_APP)
+            if (!Listener.wake()) {
+                // After a force stop or cleared data Android does not bind the
+                // listener again by itself, even with access on. Turning the
+                // service off and on tells it the app changed, and it binds again.
+                for (state in listOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)) {
+                    packageManager.setComponentEnabledSetting(listener, state, PackageManager.DONT_KILL_APP)
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 33 &&

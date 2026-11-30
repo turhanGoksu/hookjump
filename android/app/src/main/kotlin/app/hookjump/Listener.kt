@@ -80,6 +80,21 @@ class Listener : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
+        bound = this
+        // Bound by the system as the phone started, while hookjump does not
+        // start with the phone: let go until it is opened (Running). The
+        // system may bind it again anyway (Samsung does, 10 s after an app
+        // update), and then it stays bound but idle until opened: wake().
+        if (Running.allowed(this)) start() else requestUnbind()
+    }
+
+    override fun onListenerDisconnected() {
+        if (bound === this) bound = null
+        stop()
+    }
+
+    /** Listen to Spotify and show the notification. */
+    private fun start() {
         connected = true
         running = this
         quitting = false
@@ -100,11 +115,13 @@ class Listener : NotificationListenerService() {
         }
     }
 
-    override fun onListenerDisconnected() {
+    /** Stop listening and close the store; the system may still hold the listener bound. */
+    private fun stop() {
         connected = false
         if (running === this) running = null
         val running = thread ?: return
         thread = null
+        val handler = handler
         handler.post {
             handler.removeCallbacks(check)
             getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessions)
@@ -178,6 +195,8 @@ class Listener : NotificationListenerService() {
         quitting = true
         Notice.hide(this)
         requestUnbind()
+        // Stop now, not when the system lets go: it may keep holding it.
+        main.post { stop() }
     }
 
     private fun doAct(action: (Booth) -> String) {
@@ -199,6 +218,21 @@ class Listener : NotificationListenerService() {
 
         @Volatile
         private var running: Listener? = null
+
+        // The listener the system holds bound, running or idle.
+        @Volatile
+        private var bound: Listener? = null
+
+        /**
+         * hookjump was opened: start the listener if the system holds it bound
+         * but idle (after Quit, or bound again as the phone started). False
+         * when the system holds none, so it must be asked to bind one.
+         */
+        fun wake(): Boolean {
+            val listener = bound ?: return false
+            if (!connected) main.post { listener.start() }
+            return true
+        }
 
         /** Jump now; false if hookjump is not connected to Spotify yet. */
         fun jump(context: Context): Boolean = ask(context) { it.doJump() }

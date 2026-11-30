@@ -163,6 +163,8 @@ fun FishingLineScreen(
     onRequest: (Request) -> Unit,
     records: List<Record>,
     onLoadRecords: () -> Unit,
+    startsWithPhone: Boolean,
+    onStartWithPhone: (Boolean) -> Unit,
 ) {
     var logbook by remember { mutableStateOf(false) }
     var keeping by remember { mutableStateOf(false) }
@@ -195,6 +197,8 @@ fun FishingLineScreen(
                 onDeleteEverything = { logbook = false; deleting = true },
                 onShowKept = { logbook = false; onLoadRecords(); keeping = true },
                 onRequest = { logbook = false; onRequest(it) },
+                startsWithPhone = startsWithPhone,
+                onStartWithPhone = onStartWithPhone, // stays open: the tick shows it
             )
             if (typing) {
                 TimeDialog(chart.durationMs, songChanged = chart.trackId != typingFor, onDismiss = { typing = false }) { ms ->
@@ -711,6 +715,8 @@ private fun Logbook(
     onDeleteEverything: () -> Unit,
     onShowKept: () -> Unit,
     onRequest: (Request) -> Unit,
+    startsWithPhone: Boolean,
+    onStartWithPhone: (Boolean) -> Unit,
 ) {
     BackHandler(enabled = open, onBack = onClose)
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
@@ -745,6 +751,10 @@ private fun Logbook(
                 }
                 Section("Learning")
                 LogbookRow("Pause learning", checked = chart.learningPaused, onClick = { onRequest(Request.PauseLearning(!chart.learningPaused)) })
+                Section("hookjump")
+                // Off: it runs from opening until Quit or a restart, as with
+                // Open at Login off on the Mac and Windows.
+                LogbookRow("Start with the phone", checked = startsWithPhone, onClick = { onStartWithPhone(!startsWithPhone) })
                 Section("Everything")
                 LogbookRow("What hookjump keeps", onClick = onShowKept)
                 LogbookRow("Delete everything…", color = Buoy, onClick = onDeleteEverything)
