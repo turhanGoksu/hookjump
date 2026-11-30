@@ -17,9 +17,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import app.hookjump.booth.Chart
 import app.hookjump.booth.FORGOT_EVERYTHING
+import app.hookjump.booth.NO_SONG
 import app.hookjump.booth.Record
 import app.hookjump.booth.SONG_CHANGED
 import app.hookjump.booth.describeForget
+import app.hookjump.booth.describeForgetLearned
 import app.hookjump.booth.describeIgnore
 import app.hookjump.booth.describePause
 import app.hookjump.booth.describePin
@@ -118,6 +120,8 @@ class MainActivity : ComponentActivity() {
                 is Request.PinAt -> booth.pinAt(request.ms, request.exact, request.forTrack).let {
                     if (it.songChanged) SONG_CHANGED else describePin(it.pin?.atMs, request.exact)
                 }
+                Request.ForgetLearned -> if (booth.forgetLearnedFromSong()) describeForgetLearned(everySong = false) else NO_SONG
+                Request.ForgetAllLearned -> describeForgetLearned(everySong = true).also { booth.forgetAllLearned() }
                 Request.ForgetSong -> describeForget(booth.forgetSong())
                 Request.IgnoreSong -> describeIgnore(booth.ignoreSong())
                 Request.TrackAgain -> describeTrackAgain(booth.trackSongAgain())

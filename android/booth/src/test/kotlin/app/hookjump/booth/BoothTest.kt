@@ -215,6 +215,41 @@ class BoothTest {
     }
 
     @Test
+    fun `forgetting what was learned keeps the pin and learns again`() {
+        repeat(2) {
+            play("a", REWIND)
+            play("b", REWIND)
+        }
+        play("a", listOf(30000))
+        assertEquals(app.hookjump.core.JumpResult(Status.PERSONAL, 103500), booth.decision())
+        assertTrue(booth.forgetLearnedFromSong())
+        assertEquals(app.hookjump.core.JumpResult(Status.NO_DATA), booth.decision()) // the learned spot is gone
+        assertEquals(2, store.seeks("b").size) // the other song keeps what it taught
+
+        booth.pinAt(60000)
+        assertTrue(booth.forgetLearnedFromSong())
+        assertEquals(Pin(60000, typed = true), store.pin("a")) // a pin is a choice, not learning
+        booth.unpin()
+        play("b", listOf(5000)) // a's listen ends: learned again from here on
+        play("a", REWIND)
+        play("b", listOf(5000))
+        assertTrue(store.seeks("a").isNotEmpty())
+    }
+
+    @Test
+    fun `forgetting all that was learned keeps every pin`() {
+        repeat(2) {
+            play("a", REWIND)
+            play("b", REWIND)
+        }
+        booth.pinAt(1000) // b
+        booth.forgetAllLearned()
+        assertEquals(emptyList<SeekEvent>(), store.seeks("a"))
+        assertEquals(emptyList<SeekEvent>(), store.seeks("b"))
+        assertEquals(Pin(1000, typed = true), store.pin("b"))
+    }
+
+    @Test
     fun `an ignored song keeps its pin, learns nothing, and can be tracked again`() {
         play("a", REWIND)
         play("b", listOf(5000))
@@ -275,6 +310,7 @@ class BoothTest {
         player.running = false
         booth.heard()
         assertFalse(booth.forgetSong())
+        assertFalse(booth.forgetLearnedFromSong())
         assertFalse(booth.ignoreSong())
         assertFalse(booth.trackSongAgain())
     }

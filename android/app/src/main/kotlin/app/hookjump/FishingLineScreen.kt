@@ -144,6 +144,8 @@ private const val RISE = 0.55f
 sealed interface Request {
     /** A time to pin; [forTrack], the song it was chosen for, when known. */
     data class PinAt(val ms: Long, val exact: Boolean, val forTrack: String? = null) : Request
+    data object ForgetLearned : Request // from the song on screen
+    data object ForgetAllLearned : Request
     data object ForgetSong : Request
     data object IgnoreSong : Request
     data object TrackAgain : Request
@@ -171,6 +173,7 @@ fun FishingLineScreen(
     var typing by remember { mutableStateOf(false) }
     var typingFor by remember { mutableStateOf<String?>(null) } // the song the dialog was opened on
     var deleting by remember { mutableStateOf(false) }
+    var forgettingLearned by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Sea)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
             when {
@@ -195,6 +198,7 @@ fun FishingLineScreen(
                 onClose = { logbook = false },
                 onTypeTime = { logbook = false; typing = true; typingFor = chart.trackId },
                 onDeleteEverything = { logbook = false; deleting = true },
+                onForgetAllLearned = { logbook = false; forgettingLearned = true },
                 onShowKept = { logbook = false; onLoadRecords(); keeping = true },
                 onRequest = { logbook = false; onRequest(it) },
                 startsWithPhone = startsWithPhone,
@@ -209,6 +213,18 @@ fun FishingLineScreen(
         }
         if (keeping) {
             Kept(records, onClose = { keeping = false })
+        }
+        if (forgettingLearned) {
+            ConfirmDialog(
+                title = "Forget what hookjump learned?",
+                body = "Where you rewound or skipped to in every song, and the playback positions it learns from. " +
+                    "Your pins, the songs you asked it not to track and its settings stay. This cannot be undone.",
+                action = "Forget",
+                onDismiss = { forgettingLearned = false },
+            ) {
+                forgettingLearned = false
+                onRequest(Request.ForgetAllLearned)
+            }
         }
         if (deleting) {
             ConfirmDialog(
@@ -713,6 +729,7 @@ private fun Logbook(
     onClose: () -> Unit,
     onTypeTime: () -> Unit,
     onDeleteEverything: () -> Unit,
+    onForgetAllLearned: () -> Unit,
     onShowKept: () -> Unit,
     onRequest: (Request) -> Unit,
     startsWithPhone: Boolean,
@@ -743,6 +760,8 @@ private fun Logbook(
                 )
                 Section("This song: ${chart.title}")
                 LogbookRow("Pin at a time…", onClick = onTypeTime)
+                // A song not tracked learns nothing: there is nothing learned to forget.
+                if (!chart.ignored) LogbookRow("Forget what was learned", onClick = { onRequest(Request.ForgetLearned) })
                 LogbookRow("Forget this song", onClick = { onRequest(Request.ForgetSong) })
                 if (chart.ignored) {
                     LogbookRow("Track this song again", onClick = { onRequest(Request.TrackAgain) })
@@ -757,6 +776,7 @@ private fun Logbook(
                 LogbookRow("Start with the phone", checked = startsWithPhone, onClick = { onStartWithPhone(!startsWithPhone) })
                 Section("Everything")
                 LogbookRow("What hookjump keeps", onClick = onShowKept)
+                LogbookRow("Forget everything learned…", onClick = onForgetAllLearned)
                 LogbookRow("Delete everything…", color = Buoy, onClick = onDeleteEverything)
             }
         }

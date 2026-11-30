@@ -224,7 +224,7 @@ class Store(driver: SQLiteDriver, path: String) : AutoCloseable {
     /** Stop learning from a track and forget what was learned. Pins stay. */
     fun ignore(trackId: String) = transaction {
         exec("INSERT OR IGNORE INTO ignored (track_id) VALUES (?)", trackId)
-        forgetLearned(trackId)
+        forgetLearnedOf(trackId)
     }
 
     fun unignore(trackId: String) = transaction {
@@ -235,15 +235,23 @@ class Store(driver: SQLiteDriver, path: String) : AutoCloseable {
     /** Forget one track: its pin and everything learned from it. */
     fun forgetTrack(trackId: String) = transaction {
         exec("DELETE FROM pins WHERE track_id = ?", trackId)
-        forgetLearned(trackId)
+        forgetLearnedOf(trackId)
         dropUnkeptNames()
     }
 
-    /** Forget everything learned from listening; pins and settings stay. */
-    fun forgetLearned() = transaction {
-        exec("DELETE FROM seeks")
-        exec("DELETE FROM samples")
-        dropUnkeptNames()
+    /**
+     * Forget what was learned from one track, or with null from every track:
+     * its seeks and the samples they came from. Pins, ignored tracks and
+     * settings stay, and learning goes on (spec/STORAGE.md, Forgetting).
+     */
+    fun forgetLearned(trackId: String? = null) = transaction {
+        if (trackId == null) {
+            exec("DELETE FROM seeks")
+            exec("DELETE FROM samples")
+        } else {
+            forgetLearnedOf(trackId)
+        }
+        dropUnkeptNames() // a name only the seeks kept goes with them
     }
 
     /** Delete everything: pins, learned data, ignored tracks, settings. */
@@ -276,7 +284,7 @@ class Store(driver: SQLiteDriver, path: String) : AutoCloseable {
     private fun textOrNull(statement: SQLiteStatement, column: Int): String? =
         if (statement.isNull(column)) null else statement.getText(column)
 
-    private fun forgetLearned(trackId: String) {
+    private fun forgetLearnedOf(trackId: String) {
         exec("DELETE FROM seeks WHERE track_id = ?", trackId)
         exec("DELETE FROM samples WHERE track_id = ?", trackId)
     }

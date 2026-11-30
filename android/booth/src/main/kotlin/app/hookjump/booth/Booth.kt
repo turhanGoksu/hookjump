@@ -161,6 +161,12 @@ class Booth(
     /** Forget the playing song: its pin and everything learned from it. */
     fun forgetSong(): Boolean = withSong { store.forgetTrack(it) }
 
+    /** Forget what was learned from the playing song. Its pin stays, and learning goes on. */
+    fun forgetLearnedFromSong(): Boolean = withSong { store.forgetLearned(it) }
+
+    /** Forget what was learned from every song. Pins stay, and learning goes on. */
+    fun forgetAllLearned() = store.forgetLearned()
+
     /** Stop learning from the playing song and forget what was learned. Its pin stays. */
     fun ignoreSong(): Boolean = withSong {
         store.ignore(it)

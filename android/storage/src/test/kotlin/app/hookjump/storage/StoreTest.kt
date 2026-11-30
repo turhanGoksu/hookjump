@@ -177,6 +177,36 @@ class StoreTest {
     }
 
     @Test
+    fun `forgetting what one track taught touches only that track, and learning goes on`() {
+        val clock = Clock(store)
+        clock.play("a", REWIND)
+        clock.play("b", REWIND)
+        store.process()
+        store.forgetLearned("a")
+        assertEquals(emptyList<Any>(), store.seeks("a"))
+        assertEquals(1, store.seeks("b").size)
+        assertEquals(listOf("b"), look("SELECT DISTINCT track_id FROM samples") { it.getText(0) })
+        assertTrue(null !in clock.play("a", REWIND)) // still learned from
+        assertEquals(1, store.process())
+        assertEquals(1, store.seeks("a").size)
+    }
+
+    @Test
+    fun `forgetting what one track taught keeps its pin, its ignored mark and their names`() {
+        val clock = Clock(store)
+        for (track in listOf("a", "b", "c")) clock.play(track, REWIND)
+        store.process()
+        store.setPin("b", Pin(1000, false))
+        store.ignore("c")
+        assertTrue(store.name("a", "A", null) && store.name("b", "B", null) && store.name("c", "C", null))
+        for (track in listOf("a", "b", "c")) store.forgetLearned(track)
+        assertEquals(0L to 0L, count("seeks") to count("samples"))
+        assertEquals(Pin(1000, false), store.pin("b"))
+        assertTrue(store.isIgnored("c"))
+        assertEquals(listOf("b", "c"), names().map { it.first }) // a was named only for what it taught
+    }
+
+    @Test
     fun `forget all leaves an empty working store`() {
         val clock = Clock(store)
         clock.play("a", REWIND)

@@ -251,9 +251,10 @@ You need Android 8.0 or later and the Spotify app.
   button › Double press › Open app › hookjump. Samsung phones ask to unlock
   first; while locked, use the notification's Jump. If hookjump is not
   running yet, the first press opens it and the next one jumps.
-- The logbook (top right): pin at a typed time, forget the song or stop
-  tracking it, pause learning, start with the phone, see what hookjump
-  keeps, delete everything.
+- The logbook (top right): pin at a typed time, forget what was learned
+  from the song or the whole song, or stop tracking it; pause learning,
+  start with the phone, see what hookjump keeps, forget everything learned
+  (pins stay), delete everything.
 - Some phones stop apps in the background to save battery. If hookjump
   stops seeing songs, opening it once connects it again.
 
