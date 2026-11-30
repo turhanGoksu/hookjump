@@ -45,6 +45,10 @@ class Listener : NotificationListenerService() {
     private var saidMetadata: MediaMetadata? = null
     private var saidState: PlaybackState? = null
 
+    // Set by Quit: from then on nothing shows the notification again, while
+    // the system unbinds the listener.
+    private var quitting = false
+
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
             saidState = state
@@ -78,6 +82,7 @@ class Listener : NotificationListenerService() {
     override fun onListenerConnected() {
         connected = true
         running = this
+        quitting = false
         if (thread != null) return
         val started = HandlerThread("hookjump").also { it.start() }
         thread = started
@@ -131,7 +136,7 @@ class Listener : NotificationListenerService() {
         }
         current.heard(latest)
         val shown = current.reading?.trackId to describeTarget(current.decision())
-        if (shown != notice) {
+        if (shown != notice && !quitting) {
             notice = shown
             Notice.show(this, current.reading?.title ?: "hookjump", shown.second)
         }
@@ -165,6 +170,16 @@ class Listener : NotificationListenerService() {
         refreshNotice()
     }
 
+    // As Quit on the Mac and Windows: nothing runs until hookjump is opened
+    // again (or the phone restarts). The system binds a listener with access
+    // by itself, so it is asked to let this one go; opening hookjump asks it
+    // back (MainActivity).
+    private fun doQuit() {
+        quitting = true
+        Notice.hide(this)
+        requestUnbind()
+    }
+
     private fun doAct(action: (Booth) -> String) {
         val current = booth ?: return
         say(action(current))
@@ -190,6 +205,9 @@ class Listener : NotificationListenerService() {
 
         /** Pin where the song is now; false if hookjump is not connected yet. */
         fun pin(context: Context): Boolean = ask(context) { it.doPin() }
+
+        /** Stop listening and take the notification away, until hookjump is opened again. */
+        fun quit(context: Context): Boolean = ask(context, quiet = true) { it.doQuit() }
 
         /** Run a change on the booth and say its answer; false if hookjump is not connected yet. */
         fun act(context: Context, action: (Booth) -> String): Boolean = ask(context) { it.doAct(action) }

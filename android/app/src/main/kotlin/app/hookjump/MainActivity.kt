@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -68,10 +69,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         access.value = hasAccess()
         if (access.value && !Listener.connected) {
+            // After Quit the system keeps the listener unbound until asked.
+            val listener = ComponentName(this, Listener::class.java)
+            NotificationListenerService.requestRebind(listener)
             // After a force stop or cleared data Android does not bind the
             // listener again by itself, even with access on. Turning the
             // service off and on tells it the app changed, and it binds again.
-            val listener = ComponentName(this, Listener::class.java)
             for (state in listOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)) {
                 packageManager.setComponentEnabledSetting(listener, state, PackageManager.DONT_KILL_APP)
             }

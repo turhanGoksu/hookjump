@@ -7,10 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Build
 
 /**
  * The notification that stays: the playing song, where a jump would land, and
- * the Jump and Pin buttons, on the lock screen too. Silent: it never rings.
+ * the Jump, Pin and Quit buttons, on the lock screen too. Silent: it never rings.
  */
 object Notice {
     private const val CHANNEL = "hookjump"
@@ -39,13 +40,23 @@ object Notice {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(context, Actions.JUMP, "Jump"))
                 .addAction(action(context, Actions.PIN, "Pin"))
+                // From the lock screen only after unlocking (Android 12 and
+                // later): anyone may jump, but not stop hookjump.
+                .addAction(action(context, Actions.QUIT, "Quit", unlocked = true))
                 .build(),
         )
     }
 
-    private fun action(context: Context, what: String, label: String): Notification.Action {
+    /** Take the notification away, as when hookjump quits. */
+    fun hide(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(ID)
+    }
+
+    private fun action(context: Context, what: String, label: String, unlocked: Boolean = false): Notification.Action {
         val intent = Intent(context, Actions::class.java).setAction(what)
         val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_hook), label, pending).build()
+        val builder = Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_hook), label, pending)
+        if (unlocked && Build.VERSION.SDK_INT >= 31) builder.setAuthenticationRequired(true)
+        return builder.build()
     }
 }

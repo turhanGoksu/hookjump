@@ -240,6 +240,9 @@ You need Android 8.0 or later and the Spotify app.
   line to pin that second.
 - **Jump** and **Pin** are on the screen and in hookjump's notification,
   which works on the lock screen too.
+- **Quit** in the notification stops hookjump, as on the Mac and Windows,
+  until you open it again or restart the phone. On the lock screen it asks
+  you to unlock first.
 - **Double-press the side button to jump.** Opening hookjump while Spotify
   plays jumps instead of showing the screen, so a key that opens hookjump
   becomes a jump key. On Samsung phones: Settings › Advanced features › Side
