@@ -12,7 +12,7 @@ private const val T0 = 1_700_000_000_000L
 private val READING = Reading(T0, "a", "Alışamadım", "Ezhel", 153268, true, 40000)
 private val SEEKS = listOf(SeekEvent("a", 1, 130000, 105000), SeekEvent("a", 2, 10000, 60000))
 
-/** The chart, as data: the same cases as tests/test_sleeve.py on the Mac. */
+/** The chart, as data: the same cases as tests/test_chart.py on the Mac. */
 class ChartTest {
     @Test
     fun `a pin is the hook`() {
@@ -45,7 +45,7 @@ class ChartTest {
     @Test
     fun `with no hook it says why nothing is learned`() {
         val ignored = chartFor(READING, null, null, emptyList(), ignored = true)!!
-        assertEquals("Not learning from this song" to "a pin still works", ignored.hookLabel to ignored.hookDetail)
+        assertEquals("Not tracking this song" to "a pin still works", ignored.hookLabel to ignored.hookDetail)
         val paused = chartFor(READING, null, null, emptyList(), learningPaused = true)!!
         assertEquals("Learning is paused" to "a pin still works", paused.hookLabel to paused.hookDetail)
         // A pin is still the hook, whatever is learned or not.

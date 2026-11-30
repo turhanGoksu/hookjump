@@ -313,6 +313,17 @@ class BoothTest {
     }
 
     @Test
+    fun `a time typed for a song that has changed is not pinned`() {
+        play("a", listOf(30000))
+        play("b", listOf(1000)) // the song changed while the time was typed
+        val pinned = booth.pinAt(83000, forTrack = "a")
+        assertEquals(Pinned(null, songChanged = true), pinned)
+        assertNull(store.pin("a"))
+        assertNull(store.pin("b"))
+        assertEquals(Pin(83000, typed = true), booth.pinAt(83000, forTrack = "b").pin)
+    }
+
+    @Test
     fun `a jump Spotify ignores twice is reported as slipped`() {
         play("a", listOf(30000))
         booth.pinAt(83000)

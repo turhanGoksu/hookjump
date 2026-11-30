@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import app.hookjump.booth.Chart
 import app.hookjump.booth.FORGOT_EVERYTHING
 import app.hookjump.booth.Record
+import app.hookjump.booth.SONG_CHANGED
 import app.hookjump.booth.describeForget
 import app.hookjump.booth.describeIgnore
 import app.hookjump.booth.describePause
@@ -102,7 +103,9 @@ class MainActivity : ComponentActivity() {
     private fun handle(request: Request) {
         Listener.act(this) { booth ->
             when (request) {
-                is Request.PinAt -> describePin(booth.pinAt(request.ms, request.exact).pin?.atMs, request.exact)
+                is Request.PinAt -> booth.pinAt(request.ms, request.exact, request.forTrack).let {
+                    if (it.songChanged) SONG_CHANGED else describePin(it.pin?.atMs, request.exact)
+                }
                 Request.ForgetSong -> describeForget(booth.forgetSong())
                 Request.IgnoreSong -> describeIgnore(booth.ignoreSong())
                 Request.TrackAgain -> describeTrackAgain(booth.trackSongAgain())

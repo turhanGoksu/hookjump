@@ -25,8 +25,11 @@ const val PURGE_EVERY_MS = 60 * 60 * 1000L
 /** A jump decision, and where the jump ended up: null when nothing was moved. */
 data class Jumped(val result: JumpResult, val landing: Landing?)
 
-/** The pin set, or null when nothing is playing, so nothing was pinned. */
-data class Pinned(val pin: Pin?)
+/**
+ * The pin set, or null when nothing was pinned: nothing is playing, or
+ * [songChanged], another song plays than the one the time was chosen for.
+ */
+data class Pinned(val pin: Pin?, val songChanged: Boolean = false)
 
 /** One song in "what hookjump keeps": its name, and what is kept about it. */
 data class Record(
@@ -119,9 +122,14 @@ class Booth(
         return pinned(trackId, Pin(position, typed = false))
     }
 
-    /** Pin a chosen time on the song on screen: typed as 1:23 (exact), or picked on its line (approximate). */
-    fun pinAt(positionMs: Long, exact: Boolean = true): Pinned {
+    /**
+     * Pin a chosen time on the song on screen: typed as 1:23 (exact), or
+     * picked on its line (approximate). [forTrack] is the song the time was
+     * chosen for, when known: a time for one song is never pinned on another.
+     */
+    fun pinAt(positionMs: Long, exact: Boolean = true, forTrack: String? = null): Pinned {
         val trackId = reading?.trackId ?: return Pinned(null)
+        if (forTrack != null && forTrack != trackId) return Pinned(null, songChanged = true)
         return pinned(trackId, Pin(positionMs, typed = exact))
     }
 

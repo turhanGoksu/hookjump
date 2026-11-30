@@ -8,13 +8,14 @@ import kotlin.math.roundToLong
 
 /**
  * The fishing-line chart of the playing song, as plain data: the phone's
- * counterpart of the Mac's record sleeve (src/hookjump/sleeve.py).
+ * counterpart of the Mac's src/hookjump/chart.py and the Windows app's Chart.cs.
  *
  * The song is a line going down from 0:00: a float where playback is, the hook
  * where the jump goes, ticks where the listener rewound to and skipped to.
  * Drawing it is the app's work; this only decides what goes where.
  */
 data class Chart(
+    val trackId: String, // the song drawn, so a time chosen on it stays with it
     val title: String,
     val artist: String?,
     val durationMs: Long,
@@ -47,8 +48,9 @@ fun chartFor(
     ignored: Boolean = false,
     learningPaused: Boolean = false,
 ): Chart? {
+    val trackId = reading?.trackId
     val duration = reading?.durationMs
-    if (reading?.trackId == null || duration == null || duration <= 0) return null
+    if (trackId == null || duration == null || duration <= 0) return null
     val (hookMs, label, detail) = when {
         pin != null -> Triple(
             pin.atMs,
@@ -57,11 +59,12 @@ fun chartFor(
         )
         favorite != null -> Triple(favorite.targetMs, "The part you replay most", "learned from ${favorite.listens} listens")
         // With no hook, say why: learning may be off for this song or for all.
-        ignored -> Triple(null, "Not learning from this song", "a pin still works")
+        ignored -> Triple(null, "Not tracking this song", "a pin still works")
         learningPaused -> Triple(null, "Learning is paused", "a pin still works")
         else -> Triple(null, "Nothing learned yet", "press Pin at the part you love")
     }
     return Chart(
+        trackId = trackId,
         title = reading.title ?: reading.artist ?: "Unknown track",
         artist = reading.artist.takeIf { reading.title != null },
         durationMs = duration,

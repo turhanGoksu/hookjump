@@ -4,7 +4,8 @@ import app.hookjump.core.JumpResult
 import app.hookjump.core.Status
 import app.hookjump.player.Landing
 
-// What hookjump says, in words: the same sentences as src/hookjump/words.py.
+// What hookjump says, in words: the same sentences as the Mac and Windows say,
+// held equal by spec/vectors/words.json (spec/WORDS.md).
 
 private val REASONS = mapOf(
     Status.PINNED to "your pinned spot",
@@ -53,7 +54,10 @@ fun describeForget(done: Boolean) = if (done) "Forgot this song: its pin and wha
 fun describeIgnore(done: Boolean) = if (done) "Not tracking this song. Its pin stays." else NO_SONG
 fun describeTrackAgain(done: Boolean) = if (done) "Tracking this song again." else NO_SONG
 fun describePause(paused: Boolean) = if (paused) "Learning paused. Pins still work." else "Learning again."
+fun describeForgetLearned(everySong: Boolean) =
+    if (everySong) "Forgot what was learned from every song. Pins stay." else "Forgot what was learned from this song. Its pin stays."
 const val FORGOT_EVERYTHING = "Deleted everything hookjump kept."
+const val SONG_CHANGED = "The song changed meanwhile, so nothing was pinned."
 
 /** Why a typed time cannot be pinned, or null when it can. */
 fun typedTimeProblem(ms: Long?, durationMs: Long): String? = when {

@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.hookjump.booth.Chart
 import app.hookjump.booth.Record
+import app.hookjump.booth.SONG_CHANGED
 import app.hookjump.booth.describeRecord
 import app.hookjump.booth.recordTitle
 import app.hookjump.booth.clock
@@ -141,7 +142,8 @@ private const val RISE = 0.55f
 
 /** What the screen asks of the booth, besides Jump and Pin. */
 sealed interface Request {
-    data class PinAt(val ms: Long, val exact: Boolean) : Request
+    /** A time to pin; [forTrack], the song it was chosen for, when known. */
+    data class PinAt(val ms: Long, val exact: Boolean, val forTrack: String? = null) : Request
     data object ForgetSong : Request
     data object IgnoreSong : Request
     data object TrackAgain : Request
@@ -165,6 +167,7 @@ fun FishingLineScreen(
     var logbook by remember { mutableStateOf(false) }
     var keeping by remember { mutableStateOf(false) }
     var typing by remember { mutableStateOf(false) }
+    var typingFor by remember { mutableStateOf<String?>(null) } // the song the dialog was opened on
     var deleting by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Sea)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
@@ -188,15 +191,15 @@ fun FishingLineScreen(
                 open = logbook,
                 chart = chart,
                 onClose = { logbook = false },
-                onTypeTime = { logbook = false; typing = true },
+                onTypeTime = { logbook = false; typing = true; typingFor = chart.trackId },
                 onDeleteEverything = { logbook = false; deleting = true },
                 onShowKept = { logbook = false; onLoadRecords(); keeping = true },
                 onRequest = { logbook = false; onRequest(it) },
             )
             if (typing) {
-                TimeDialog(chart.durationMs, onDismiss = { typing = false }) { ms ->
+                TimeDialog(chart.durationMs, songChanged = chart.trackId != typingFor, onDismiss = { typing = false }) { ms ->
                     typing = false
-                    onRequest(Request.PinAt(ms, exact = true))
+                    onRequest(Request.PinAt(ms, exact = true, forTrack = typingFor))
                 }
             }
         }
@@ -839,15 +842,19 @@ private fun Kept(records: List<Record>, onClose: () -> Unit) {
     }
 }
 
-/** Pin at a typed time: exact, so the jump lands right there. */
+/**
+ * Pin at a typed time: exact, so the jump lands right there. If the song
+ * changed since the dialog opened, it says so and pins nothing, as on the Mac
+ * and Windows.
+ */
 @Composable
-private fun TimeDialog(durationMs: Long, onDismiss: () -> Unit, onPin: (Long) -> Unit) {
+private fun TimeDialog(durationMs: Long, songChanged: Boolean, onDismiss: () -> Unit, onPin: (Long) -> Unit) {
     var text by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     fun submit() {
         val ms = parseClock(text)
-        problem = typedTimeProblem(ms, durationMs)
+        problem = if (songChanged) SONG_CHANGED else typedTimeProblem(ms, durationMs)
         if (problem == null && ms != null) onPin(ms)
     }
     Dialog(onDismissRequest = onDismiss) {

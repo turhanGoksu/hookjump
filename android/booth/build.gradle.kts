@@ -23,6 +23,7 @@ dependencies {
     api(project(":player"))
     testImplementation(testFixtures(project(":player")))
     testImplementation(libs.androidx.sqlite.bundled)
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -32,4 +33,8 @@ tasks.test {
     useJUnitPlatform()
     // The bundled SQLite is a native library; newer Java asks for this.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    // spec/vectors/words.json: the sentences the Mac and Windows say too.
+    val vectors = rootProject.file("../spec/vectors")
+    inputs.dir(vectors)
+    systemProperty("spec.vectors", vectors.path)
 }
