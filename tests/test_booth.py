@@ -88,6 +88,70 @@ def test_a_hotkey_pin_wins_and_its_jump_is_never_learned(rig: Rig) -> None:
     assert rig.store.seeks("a") == []
 
 
+def test_a_removed_pin_gives_the_jump_back_to_what_was_learned(rig: Rig) -> None:
+    for _ in range(2):
+        rig.play("a", REWIND)
+        rig.play("b", [5000, 6000])
+    rig.play("a", [30000])
+    rig.booth.pin_at(60000)
+    assert rig.booth.jump().result.status is Status.PINNED
+    rig.store.clear_pin("a")  # This Song › Remove the Pin
+    jumped = rig.booth.jump()
+    assert (jumped.result.status, jumped.result.target_ms) == (Status.PERSONAL, 103500)
+
+
+def test_forgetting_what_was_learned_keeps_the_pin_and_learns_again(
+    rig: Rig,
+) -> None:
+    for _ in range(2):
+        rig.play("a", REWIND)
+        rig.play("b", REWIND)
+    rig.play("a", [30000])
+    assert rig.booth.chart().hook_ms == 105000
+    rig.store.forget_learned("a")  # This Song › Forget What Was Learned
+    chart = rig.booth.chart()
+    assert (chart.hook_ms, chart.rewinds) == (None, ())  # the learned spot is gone
+    assert len(rig.store.seeks("b")) == 2  # the other song keeps what it taught
+
+    rig.booth.pin_at(60000)
+    rig.store.forget_learned("a")
+    assert rig.store.pin("a") == Pin(60000, typed=True)  # a choice, not learning
+    rig.store.clear_pin("a")
+    rig.play("b", [5000])  # a's listen ends: learned again from here on
+    rig.play("a", REWIND)
+    rig.play("b", [5000])
+    assert rig.store.seeks("a") != []
+
+
+def test_an_ignored_song_keeps_its_pin_learns_nothing_and_can_be_tracked_again(
+    rig: Rig,
+) -> None:
+    rig.play("a", REWIND)
+    rig.play("b", [5000])
+    rig.play("a", [30000])
+    rig.booth.pin_at(60000)
+    rig.store.ignore("a")  # This Song › Don't Track This Song
+    chart = rig.booth.chart()
+    assert chart.ignored and chart.hook_ms == 60000  # the pin stays
+    assert rig.store.seeks("a") == []
+    rig.play("a", REWIND)
+    rig.play("b", [5000])
+    assert rig.store.seeks("a") == []  # nothing learned while not tracked
+    rig.play("a", [30000])
+    rig.store.unignore("a")
+    assert not rig.booth.chart().ignored
+
+
+def test_paused_learning_shows_on_the_chart_and_learns_nothing(rig: Rig) -> None:
+    rig.store.set_learning_paused(True)
+    rig.play("a", REWIND)
+    rig.play("b", [5000])
+    assert rig.store.seeks("a") == []
+    assert rig.booth.chart().learning_paused
+    rig.store.set_learning_paused(False)
+    assert not rig.booth.chart().learning_paused
+
+
 def test_a_typed_pin_is_exact(rig: Rig) -> None:
     rig.play("a", [30000])
     assert rig.booth.pin_at(83000).pin == Pin(83000, typed=True)
@@ -174,6 +238,14 @@ def test_the_records_say_what_is_kept_song_by_song(rig: Rig) -> None:
     assert another.pin == Pin(40000, typed=False) and another.favorite is None
     assert (title.favorite.target_ms, title.seeks, title.listens) == (105000, 2, 2)
     assert unnamed.ignored and (unnamed.seeks, unnamed.pin) == (0, None)
+
+
+def test_a_song_not_tracked_is_listed_by_name(rig: Rig) -> None:
+    rig.play("c", [1000])  # only listened to: not named
+    rig.store.ignore("c")  # now something is kept about it
+    rig.play("c", [2000])  # and the next reading names it
+    [record] = rig.booth.records()
+    assert record.ignored and (record.title, record.artist) == ("Title", "Artist")
 
 
 def test_the_chart_draws_the_playing_song_with_its_pin(rig: Rig) -> None:

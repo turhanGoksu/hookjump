@@ -69,6 +69,7 @@ def test_an_unknown_position_after_the_move_is_a_slip() -> None:
     needle = rig(turntable)[1]
     turntable.read = lambda: Reading("a", None, None, None, True, None)  # type: ignore[method-assign]
     assert needle.drop("a", 103500) == Landing.SLIPPED
+    assert turntable.places == 2  # a silent Spotify is asked once more
 
 
 def test_a_new_track_is_never_moved() -> None:

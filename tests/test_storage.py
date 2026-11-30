@@ -82,6 +82,19 @@ def test_the_listen_still_going_on_waits(store: Store) -> None:
     assert [s.listen for s in store.seeks("b")] == [1]  # one listen, not two
 
 
+def test_a_seek_right_at_the_start_of_the_waiting_listen_is_kept(
+    store: Store,
+) -> None:
+    # Cutting the listen after its first sample would lose this seek.
+    clock = Clock(store)
+    clock.play("a", REWIND)
+    first_of_b = clock.play("b", [130000])[0]
+    store.process(before_id=first_of_b)
+    clock.play("b", [50000, 51000])  # skipped back just after b began
+    store.process()
+    assert [(s.from_ms, s.to_ms) for s in store.seeks("b")] == [(130000, 50000)]
+
+
 def test_only_the_recent_listens_with_seeks_are_kept(store: Store) -> None:
     clock = Clock(store)
     for _ in range(RECENT_LISTENS + 2):
@@ -165,15 +178,18 @@ def test_forgetting_what_one_track_taught_keeps_the_rest(store: Store) -> None:
 
 def test_a_name_only_seeks_kept_goes_with_them(store: Store) -> None:
     clock = Clock(store)
-    clock.play("a", REWIND)
-    clock.play("b", REWIND)
+    for track in ("a", "b", "c"):
+        clock.play(track, REWIND)
     store.process()
     store.set_pin("b", Pin(1000, False))
-    store.name("a", "A", None)
-    store.name("b", "B", None)
-    store.forget_learned("a")
-    store.forget_learned("b")
-    assert [n[0] for n in names(store)] == ["b"]  # its pin still keeps it
+    store.ignore("c")
+    assert all(store.name(t, t.upper(), None) for t in ("a", "b", "c"))
+    for track in ("a", "b", "c"):
+        store.forget_learned(track)
+    assert (count(store, "seeks"), count(store, "samples")) == (0, 0)
+    # A pin and a song not tracked still keep theirs.
+    assert [n[0] for n in names(store)] == ["b", "c"]
+    assert store.pin("b") == Pin(1000, False) and store.is_ignored("c")
 
 
 def test_forget_all_leaves_an_empty_working_store(store: Store) -> None:
