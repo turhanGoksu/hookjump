@@ -95,7 +95,13 @@ def test_key_presses_refused(key_code: int, flags: int, error: str) -> None:
         # A rare character too, as on Windows: someone types it.
         ("opt+f", "ƒ", False, "On your keyboard ⌥F types “ƒ”."),
         ("opt+a", "ą", False, "On your keyboard ⌥A types “ą”."),  # Polish Pro
-        ("opt+space", "\xa0", False, "On your keyboard ⌥Space types “\xa0”."),
+        # A letter or a digit, as on Windows: the others each do something.
+        ("opt+left", None, False, "Use a letter or a digit, with ⌃, ⌥ or ⌘."),
+        ("ctrl+space", None, False, "Use a letter or a digit, with ⌃, ⌥ or ⌘."),
+        ("ctrl+opt+f5", None, False, "Use a letter or a digit, with ⌃, ⌥ or ⌘."),
+        # ⌘ alone, as Ctrl alone on Windows: nearly every letter is some app's.
+        ("cmd+j", None, False, "⌘J is a shortcut in most apps."),
+        ("cmd+5", None, False, "⌘5 is a shortcut in most apps."),
         ("opt+e", "", True, "On your keyboard ⌥E starts an accent, as in é."),
     ],
 )
@@ -106,7 +112,7 @@ def test_harmful_shortcuts_are_refused(
 
 
 @pytest.mark.parametrize(
-    "text", ["ctrl+opt+f", "ctrl+cmd+j", "ctrl+opt+cmd+p", "opt+f5", "opt+shift+up"]
+    "text", ["ctrl+opt+f", "ctrl+cmd+j", "ctrl+opt+cmd+p", "shift+cmd+j", "ctrl+opt+5"]
 )
 def test_safe_shortcuts_pass(text: str) -> None:
     # What each types was asked of the keyboards: nothing, on any of them.
@@ -130,6 +136,17 @@ def test_a_chosen_shortcut_that_types_is_not_held() -> None:
     assert unheld((J, L), both) == (
         "⌥J now types a character on your keyboard, and ⌥L now types a"
         " character on your keyboard: change them in Shortcuts."
+    )
+
+
+def test_a_chosen_shortcut_no_longer_accepted_is_not_held() -> None:
+    # Taken before only letters and digits were, or ⌘ alone was refused.
+    arrow, cmd = Shortcut.parse("ctrl+opt+right"), Shortcut.parse("cmd+j")
+    held = to_hold((arrow, cmd), lambda key: False)
+    assert held == (None, None)
+    assert unheld((arrow, cmd), held) == (
+        "⌃⌥→ is no longer accepted, and ⌘J is no longer accepted: change them"
+        " in Shortcuts."
     )
 
 

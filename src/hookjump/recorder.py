@@ -116,8 +116,9 @@ def record(
     alert.setMessageText_(f"New shortcut to {what}")
     alert.setInformativeText_(
         (f"Now it is {current}. " if current else "")
-        + "Combinations that would stop you typing a character on any of your"
-        " keyboards, or that every app uses, are not accepted."
+        + "Press a letter or a digit with ⌃, ⌥ or ⌘. Combinations that would"
+        " stop you typing a character on any of your keyboards, or that apps"
+        " use, are not accepted."
     )
     save = alert.addButtonWithTitle_("Save")
     alert.addButtonWithTitle_("Cancel")

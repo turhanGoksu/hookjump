@@ -27,6 +27,11 @@ _KEYS = {
     "up": 0x7E,
 }  # fmt: skip
 _NAMES = {code: name for name, code in _KEYS.items()}
+# What a shortcut may end in, as on Windows: the same key on every keyboard.
+# F1-F12, the arrows and Space are named for showing older shortcuts, but each
+# already does something: ⌥← moves by a word in every text field, F11 shows
+# the desktop, ⌃Space changes the keyboard.
+_LETTERS_AND_DIGITS = frozenset(code for name, code in _KEYS.items() if len(name) == 1)
 _SHOWN = {"space": "Space", "left": "←", "right": "→", "down": "↓", "up": "↑"}
 
 # Carbon modifier masks, in the order macOS shows them: ⌃⌥⇧⌘.
@@ -77,7 +82,7 @@ class Shortcut:
     def from_cocoa(cls, key_code: int, flags: int) -> "Shortcut":
         """From a key press as AppKit reports it (``NSEvent`` key code and flags)."""
         if key_code not in _NAMES:
-            raise ValueError("use a letter, a digit, F1-F12, an arrow or Space")
+            raise ValueError("use a letter or a digit")
         mask = 0
         for bit, name in _COCOA_FLAGS.items():
             if flags & bit:
@@ -95,8 +100,7 @@ _RESERVED_TEXT = {
     "shift+cmd+z": "Redo", "cmd+a": "Select All", "cmd+s": "Save",
     "cmd+q": "Quit", "cmd+w": "Close", "cmd+h": "Hide", "cmd+m": "Minimize",
     "cmd+f": "Find", "cmd+p": "Print", "cmd+n": "New", "cmd+t": "New Tab",
-    "cmd+o": "Open", "cmd+r": "Reload", "cmd+space": "Spotlight",
-    "ctrl+cmd+space": "the emoji picker", "ctrl+cmd+q": "Lock Screen",
+    "cmd+o": "Open", "cmd+r": "Reload", "ctrl+cmd+q": "Lock Screen",
     "ctrl+cmd+f": "Full Screen", "shift+cmd+3": "a screenshot",
     "shift+cmd+4": "a screenshot", "shift+cmd+5": "a screenshot",
     "ctrl+c": "stop (in Terminal)", "ctrl+d": "end of input (in Terminal)",
@@ -119,11 +123,12 @@ def to_hold(
     A chosen shortcut that types a character on one of the listener's
     keyboards (on one added since, or chosen before the recorder refused every
     character) is not registered, as on Windows: it would take that character
-    away. Nor is it swapped silently for another (see ``unheld``). ``types``
-    asks the keyboards; the defaults type nothing on any.
+    away. Nor is one the recorder no longer accepts, such as ⌥←. Neither is
+    swapped silently for another (see ``unheld``). ``types`` asks the
+    keyboards; the defaults type nothing on any.
     """
     jump, pin = (
-        None if key != default and types(key) else key
+        None if key != default and (_refused(key) or types(key)) else key
         for key, default in zip(wanted, DEFAULTS, strict=True)
     )
     return jump, pin
@@ -134,7 +139,9 @@ def unheld(
 ) -> str | None:
     """What to tell the listener about the chosen shortcuts ``to_hold`` left."""
     found = [
-        f"{key} now types a character on your keyboard"
+        f"{key} is no longer accepted"
+        if _refused(key)
+        else f"{key} now types a character on your keyboard"
         for key, kept in zip(wanted, held, strict=True)
         if kept is None
     ]
@@ -151,8 +158,13 @@ def why_not(shortcut: Shortcut, typed: str | None, dead_key: bool) -> str | None
     keyboards (None if nothing), and ``dead_key`` whether it starts an accent
     on one: both come from an adapter that asks macOS.
     """
+    if shortcut.key_code not in _LETTERS_AND_DIGITS:
+        return "Use a letter or a digit, with ⌃, ⌥ or ⌘."
     if shortcut in _RESERVED:
         return f"{shortcut} is {_RESERVED[shortcut]} in every app."
+    # As Ctrl alone is on Windows: ⌘B is Bold, ⌘K a link, ⌘L the address bar...
+    if shortcut.modifiers == _MODIFIERS["cmd"]:
+        return f"{shortcut} is a shortcut in most apps."
     # Any character, even a rare one like ⌥F's "ƒ", as on Windows: someone
     # types it, and a hotkey would take it from every text field.
     if dead_key:
@@ -160,3 +172,8 @@ def why_not(shortcut: Shortcut, typed: str | None, dead_key: bool) -> str | None
     if typed:
         return f"On your keyboard {shortcut} types “{typed}”."
     return None
+
+
+def _refused(shortcut: Shortcut) -> bool:
+    """Refused whatever the keyboards type: its key, or what apps use it for."""
+    return why_not(shortcut, None, False) is not None

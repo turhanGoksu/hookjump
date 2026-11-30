@@ -151,9 +151,9 @@ too; Tab, Return and Space work them, and Esc closes it.
   get their name the next time they play: Spotify names only the playing
   song, and hookjump does not go online to ask;
 - **Open at Login**;
-- **Shortcuts:** change ⌃⌥F and ⌃⌥D; a combination that types a character
-  on any of your keyboards, starts an accent, or that every app uses is
-  refused;
+- **Shortcuts:** change ⌃⌥F and ⌃⌥D to another letter or digit with ⌃, ⌥
+  or ⌘; one that types a character on any of your keyboards, starts an
+  accent, or that apps use is refused;
 - **Forget Everything Learned…:** where you rewound or skipped to in every
   song; pins stay;
 - **Delete Everything…**;

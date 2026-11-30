@@ -28,10 +28,15 @@ A released version is never changed: fixes ship as a new version.
 
 - The default shortcuts are ⌃⌥F and ⌃⌥D, the Windows app's keys: ⌥F and ⌥D
   typed `ƒ` and `∂`. Shortcuts you chose stay; one that types a character on
-  one of your keyboards is no longer registered, and the menu says so.
+  one of your keyboards, or that the recorder no longer accepts, is no longer
+  registered, and the menu says so.
 - The shortcut recorder refuses a combination that types any character, even
   a rare one like `ƒ`, on any keyboard turned on in System Settings, not only
   the one in use, as on Windows. Polish Pro's ⌥A (`ą`) is refused now.
+- A shortcut ends in a letter or a digit, as on Windows: F1–F12, the arrows
+  and Space each already do something (⌥← moves by a word in every text
+  field). ⌘ alone with a key is refused too, as Ctrl alone is on Windows:
+  nearly every one is some app's (⌘B, ⌘K).
 - A click on the hook opens a sea panel, as on Windows: the song as a line
   through the phone's water, where you rewound to and skipped to, the hook
   and its words, with Jump, Pin and the song buttons; a click on the line
