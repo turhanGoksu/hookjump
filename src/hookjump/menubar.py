@@ -16,16 +16,19 @@ from AppKit import (
     NSAlert,
     NSApp,
     NSApplication,
+    NSColor,
     NSEventMaskLeftMouseDown,
     NSEventMaskRightMouseDown,
     NSEventModifierFlagControl,
     NSEventTypeRightMouseDown,
+    NSFont,
     NSMakeRect,
     NSMenu,
     NSMenuItem,
     NSStatusBar,
     NSTextField,
     NSVariableStatusItemLength,
+    NSView,
 )
 from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 from PyObjCTools import AppHelper
@@ -45,11 +48,19 @@ from hookjump.recorder import record
 from hookjump.shortcut import DEFAULTS, Shortcut, pairs_to_try
 from hookjump.strip_view import StripWindow
 from hookjump.words import (
+    DELETED_EVERYTHING,
     NOTHING_KEPT,
     NOTHING_LEAVES,
+    SONG_CHANGED,
+    describe_forget,
+    describe_ignore,
     describe_jump,
+    describe_pause,
     describe_pin,
     describe_record,
+    describe_remove_pin,
+    describe_track_again,
+    describe_typed_time,
     parse_clock,
     record_name,
     shorten,
@@ -377,14 +388,24 @@ class MenuBar:
     # What the menu does ---------------------------------------------------------
 
     def _pin_typed(self, track: str) -> None:
-        text = self._ask("Pin at a time", "When does your favorite part start?")
-        if text is None:
-            return
-        ms = parse_clock(text)
-        if ms is None:
-            self._last_answer = f"“{text}” is not a time. Try 1:23."
-        elif not self._booth.reading or self._booth.reading.track_id != track:
-            self._last_answer = "The song changed meanwhile, so nothing was pinned."
+        # A problem stays in the dialog to be fixed, as on Windows: it opens
+        # again with the words typed, and what is wrong with them in red.
+        text, problem = "", None
+        while True:
+            typed = self._ask(
+                "Pin at a time", "When does your favorite part start?", text, problem
+            )
+            if typed is None:
+                return
+            text = typed
+            ms = parse_clock(text)
+            reading = self._booth.reading
+            same = reading is not None and reading.track_id == track
+            problem = describe_typed_time(ms, reading.duration_ms if same else None)
+            if problem is None:
+                break
+        if not self._booth.reading or self._booth.reading.track_id != track:
+            self._last_answer = SONG_CHANGED
         else:
             self._pinned(self._booth.pin_at(ms, exact=True))
 
@@ -398,27 +419,27 @@ class MenuBar:
 
     def _remove_pin(self, track: str) -> None:
         self._store.clear_pin(track)
-        self._last_answer = "Pin removed."
+        self._last_answer = describe_remove_pin(True)
         self._show_mood(self._booth.mood())
 
     def _forget(self, track: str) -> None:
         self._store.forget_track(track)
-        self._last_answer = "This song's pin and everything learned from it are gone."
+        self._last_answer = describe_forget(True)
         self._show_mood(self._booth.mood())
 
     def _ignore(self, track: str) -> None:
         self._store.ignore(track)
-        self._last_answer = "hookjump will not learn from this song. Its pin stays."
+        self._last_answer = describe_ignore(True)
         self._show_mood(self._booth.mood())
 
     def _track(self, track: str) -> None:
         self._store.unignore(track)
-        self._last_answer = "hookjump learns from this song again."
+        self._last_answer = describe_track_again(True)
 
     def _toggle_pause(self) -> None:
         paused = not self._store.learning_paused()
         self._store.set_learning_paused(paused)
-        self._last_answer = "Learning paused." if paused else "Learning again."
+        self._last_answer = describe_pause(paused)
         self._show_mood(self._booth.mood())
 
     def _bundle(self) -> Path | None:
@@ -455,7 +476,7 @@ class MenuBar:
             "Delete Everything",
         ):
             self._store.forget_all()
-            self._last_answer = "Everything was deleted."
+            self._last_answer = DELETED_EVERYTHING
             self._use(_DEFAULTS)  # the stored shortcuts went with the settings
             self._show_mood(self._booth.mood())
 
@@ -517,15 +538,28 @@ class MenuBar:
 
     # Small helpers ----------------------------------------------------------------
 
-    def _ask(self, title: str, question: str) -> str | None:
+    def _ask(
+        self, title: str, question: str, text: str = "", problem: str | None = None
+    ) -> str | None:
         alert = NSAlert.alloc().init()
         alert.setMessageText_(title)
         alert.setInformativeText_(question)
         alert.addButtonWithTitle_("Pin")
         alert.addButtonWithTitle_("Cancel")
-        field = NSTextField.alloc().initWithFrame_(NSMakeRect(0, 0, 140, 24))
+        width, below = 240, 22 if problem else 0
+        box = NSView.alloc().initWithFrame_(NSMakeRect(0, 0, width, 24 + below))
+        field = NSTextField.alloc().initWithFrame_(NSMakeRect(0, below, 140, 24))
         field.setPlaceholderString_("1:23")
-        alert.setAccessoryView_(field)
+        field.setStringValue_(text)
+        box.addSubview_(field)
+        if problem:
+            # What is wrong, under the box, in red: the dialog asks again.
+            note = NSTextField.labelWithString_(problem)
+            note.setFrame_(NSMakeRect(0, 0, width, 18))
+            note.setTextColor_(NSColor.systemRedColor())
+            note.setFont_(NSFont.systemFontOfSize_(NSFont.smallSystemFontSize()))
+            box.addSubview_(note)
+        alert.setAccessoryView_(box)
         alert.window().setInitialFirstResponder_(field)
         # An app without a Dock icon must step forward, or the alert opens
         # behind the other windows (what happens to rumps, issue #225).

@@ -66,7 +66,7 @@ def chart_for(
     elif ignored:
         hook_ms, label, detail = (
             None,
-            "Not learning from this song",
+            "Not tracking this song",
             "a pin still works",
         )
     elif learning_paused:

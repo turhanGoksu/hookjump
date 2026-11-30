@@ -27,6 +27,11 @@ A released version is never changed: fixes ship as a new version.
   and its words, with Jump, Pin and the song buttons; a click on the line
   pins that second. The menu opens with a right click or a Control-click,
   and the line at its top moved into the panel.
+- What the menu says after a change is said in the phone's and the Windows
+  app's words, such as "Forgot this song: its pin and what was learned." The
+  sentences the three share are held equal by spec/vectors/words.json.
+- Pin at a Time stays open with what is wrong, as on Windows: a time that is
+  no time, or one past the song's end, which is no longer pinned.
 
 - After ⌥F or ⌥D, a strip of the phone's sea under the hook shows what
   happened, as on Windows: the float slides to the hook, a new pin's hook

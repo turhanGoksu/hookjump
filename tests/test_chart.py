@@ -47,7 +47,7 @@ def test_nothing_known_says_what_to_do():
 def test_with_no_hook_it_says_why_nothing_is_learned():
     ignored = chart_for(PLAYING, T0, None, None, [], ignored=True)
     assert (ignored.hook_label, ignored.hook_detail) == (
-        "Not learning from this song",
+        "Not tracking this song",
         "a pin still works",
     )
     paused = chart_for(PLAYING, T0, None, None, [], learning_paused=True)

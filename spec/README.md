@@ -7,6 +7,8 @@ A language-neutral description of hookjump's core, so it can be re-implemented
   part and choosing the jump.
 - `STORAGE.md`: the SQLite file that holds pins and what was learned, so other
   platforms can read and write the same format.
+- `WORDS.md`: what hookjump says after a jump, a pin or a change, so every
+  platform says it in the same words.
 - `vectors/`: JSON test cases, input and expected output. The Python tests load
   every file; another implementation must pass the same files unchanged.
 
