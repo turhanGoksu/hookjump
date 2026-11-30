@@ -7,11 +7,17 @@ clicked away from, with Esc, or with another click on the hook, and Tab,
 Return and Space work its buttons, without taking the keyboard from the app in
 front for longer than it is open.
 
+While the song plays, the sea moves as on the phone (hookjump.motion): the
+contours swell and drift, the surface rolls, the current bends the line, the
+float bobs and tilts and glides after a seek, bubbles rise from the hook; a
+new pin is cast, a removed one reeled in. Nothing moves with the Mac's Reduce
+motion on, and nothing is drawn while nothing moves.
+
 What goes where is decided in hookjump.panel; this draws it as the Windows
-app's PanelWindow.cs does, and passes on what is pressed. The sea's motion
-comes in its own step.
+app's PanelWindow.cs does, and passes on what is pressed.
 """
 
+import math
 import time
 from collections.abc import Callable
 
@@ -39,6 +45,7 @@ from AppKit import (
     NSWindowCollectionBehaviorTransient,
     NSWindowStyleMaskBorderless,
     NSWindowStyleMaskNonactivatingPanel,
+    NSWorkspace,
 )
 from Foundation import (
     NSMakePoint,
@@ -54,13 +61,31 @@ from Foundation import (
 from hookjump import draw, fonts, panel, sea
 from hookjump.adapters.turntable import SongControl
 from hookjump.chart import Chart
+from hookjump.motion import LEAP as _LEAP
+from hookjump.motion import (
+    RIPPLE_SECONDS,
+    HookChange,
+    HookFrame,
+    HookWords,
+    SeaClock,
+    bob,
+    glide_offset,
+    glide_settled,
+    line_sway,
+    tilt,
+)
 from hookjump.panel import Box, Part, TimeKind
 from hookjump.placement import under_hook
 from hookjump.playback import unix_ms
 from hookjump.words import clock
 
 _RADIUS = 12.0
-_STILL_S = 0.1  # how often the float moves on between Spotify's reports
+_FRAME_S = 1 / 60  # while a pin is cast or reeled, or the float glides
+_SEA_S = 1 / 30  # while only the sea moves, slowly: half the work
+# While only the sea moves, only its band is drawn again: the words and the
+# buttons above and below it stay as they are, and words are the costly part.
+_BAND_TOP, _BAND_BOTTOM = panel.SEA_TOP - 10, panel.TIMES_TOP + 20
+_STILL_S = 0.1  # with motion off, the float still moves on between reports
 _ESC, _TAB, _RETURN, _ENTER, _SPACE = 53, 48, 36, 76, 49
 
 
@@ -88,7 +113,7 @@ class _Watch(NSObject):
         self.owner.hide()
 
     def fire_(self, _timer):  # noqa: N802
-        self.owner.redraw()
+        self.owner.tick()
 
 
 class PanelView(NSView):
@@ -143,8 +168,8 @@ class PanelView(NSView):
         if not self.owner.key(event.keyCode(), shift):
             objc.super(PanelView, self).keyDown_(event)
 
-    def drawRect_(self, _dirty):  # noqa: N802
-        self.owner.draw()
+    def drawRect_(self, dirty):  # noqa: N802
+        self.owner.draw(dirty)
 
     @objc.python_method
     def _at(self, event) -> tuple[float, float]:
@@ -194,6 +219,19 @@ class SeaPanel:
         self._pointer_x: float | None = None
         self._closed_at = 0.0
         self.scale = 1.0  # of the grid's size; set by the screen it opens on
+        # Motion, slow and calm as on the phone, and none with Reduce motion.
+        self._motion = False
+        self._sea = SeaClock()
+        self._last_frame = 0.0
+        self._interval = 0.0  # the timer's; 0 while it is stopped
+        self._seen: HookWords | None = None
+        self._change: HookChange | None = None
+        self._change_at = 0.0
+        self._target_x: float | None = None  # where the float should be
+        self._drawn_x: float | None = None  # and where it was drawn
+        self._glide_from = 0.0
+        self._glide_at = 0.0
+        self._gliding = False
 
     @property
     def visible(self) -> bool:
@@ -215,6 +253,14 @@ class SeaPanel:
         self._answer = None
         self._focus, self._focus_shown = Part.NONE, False
         self._hover, self._down, self._pointer_x = Part.NONE, Part.NONE, None
+        workspace = NSWorkspace.sharedWorkspace()
+        self._motion = not workspace.accessibilityDisplayShouldReduceMotion()
+        # What is there when it opens is simply there: only changes move.
+        self._seen = HookWords.of(chart) if chart else None
+        self._change = None
+        self._target_x = self._drawn_x = None
+        self._gliding = False
+        self._last_frame = time.monotonic()
         self.chart = chart
         self._place()
         self._window.makeKeyAndOrderFront_(None)
@@ -222,13 +268,20 @@ class SeaPanel:
         self._schedule()
 
     def update(self, chart: Chart | None) -> None:
-        """The song as it is now; a song starting or ending changes the height."""
+        """The song as it is now; a song starting or ending changes the
+        height, and a new or removed pin is cast or reeled."""
         if not self.visible:
             return
         resized = (chart is None) != (self.chart is None)
         self.chart = chart
         if resized:
             self._place()
+        after = HookWords.of(chart) if chart else None
+        if after is not None:
+            change = HookChange.of(self._seen, after, self._motion)
+            if change is not None:
+                self._change, self._change_at = change, time.monotonic()
+        self._seen = after
         self._schedule()
         self.redraw()
 
@@ -247,6 +300,12 @@ class SeaPanel:
 
     def redraw(self) -> None:
         self._view.setNeedsDisplay_(True)
+
+    def _redraw_sea(self) -> None:
+        """Only the band the sea moves in."""
+        top, bottom = _BAND_TOP * self.scale, _BAND_BOTTOM * self.scale
+        band = NSMakeRect(0, top, panel.WIDTH * self.scale, bottom - top)
+        self._view.setNeedsDisplayInRect_(band)
 
     def _place(self) -> None:
         """Under the hook, on the hook's screen, at that screen's size."""
@@ -270,25 +329,64 @@ class SeaPanel:
         self._view.setFrame_(NSMakeRect(0, 0, width, height))
         self.redraw()
 
+    # When it draws: every frame while something moves, now and then while
+    # only the float goes on with the song, and not at all when nothing moves.
+
+    def tick(self) -> None:
+        now = time.monotonic()
+        playing = self.chart is not None and self.chart.playing
+        elapsed_ms = int((now - self._last_frame) * 1000)
+        self._sea.advance(elapsed_ms, playing, self._motion)
+        self._last_frame = now
+        if self._quick() or not self._motion:
+            self.redraw()
+        elif playing:
+            self._redraw_sea()
+        self._schedule()
+
+    def _moving(self) -> bool:
+        """Anything moving: a quick move, or the sea of a playing song."""
+        playing = self.chart is not None and self.chart.playing
+        return self._quick() or (self._motion and playing)
+
+    def _quick(self) -> bool:
+        """A cast or a reel, the ripple after a cast, or a gliding float."""
+        change = self._change
+        if change is not None:
+            ripple = RIPPLE_SECONDS if change.cast else 0
+            if _since(self._change_at) < change.seconds + ripple:
+                return True
+        return self._gliding
+
     def _schedule(self) -> None:
-        """Every tenth of a second while a song plays, so the float moves on."""
-        wanted = self.visible and self.chart is not None and self.chart.playing
-        if wanted and self._timer is None:
+        playing = self.chart is not None and self.chart.playing
+        if not self.visible:
+            wanted = 0.0
+        elif self._quick():
+            wanted = _FRAME_S
+        elif self._motion and playing:
+            wanted = _SEA_S
+        else:
+            wanted = _STILL_S if playing else 0.0
+        if wanted == self._interval:
+            return
+        self._stop()
+        if wanted:
             self._timer = (
                 NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(
-                    _STILL_S, self._watch, "fire:", None, True
+                    wanted, self._watch, "fire:", None, True
                 )
             )
             NSRunLoop.currentRunLoop().addTimer_forMode_(
                 self._timer, NSRunLoopCommonModes
             )
-        elif not wanted:
-            self._stop()
+            self._interval = wanted
 
     def _stop(self) -> None:
         if self._timer is not None:
             self._timer.invalidate()
             self._timer = None
+        self._interval = 0.0
 
     # What it hears ---------------------------------------------------------------
 
@@ -354,7 +452,13 @@ class SeaPanel:
 
     # What it shows ---------------------------------------------------------------
 
-    def draw(self) -> None:
+    def draw(self, dirty=None) -> None:
+        # Only the sea's band to draw again: what lies above and below it is
+        # already there, and drawing it is left out.
+        band_only = dirty is not None and (
+            dirty.origin.y >= _BAND_TOP * self.scale - 1
+            and dirty.origin.y + dirty.size.height <= _BAND_BOTTOM * self.scale + 1
+        )
         grid = NSAffineTransform.transform()
         grid.scaleBy_(self.scale)
         grid.concat()
@@ -367,7 +471,7 @@ class SeaPanel:
         if self.chart is None:
             self._nothing()
         else:
-            self._song(self.chart)
+            self._song(self.chart, band_only)
 
     def _nothing(self) -> None:
         draw.text(
@@ -385,13 +489,26 @@ class SeaPanel:
             False,
         )
 
-    def _song(self, chart: Chart) -> None:
+    def _song(self, chart: Chart, band_only: bool = False) -> None:
         now = chart.now_at(unix_ms())
-        self._header(chart)
+        if not band_only:
+            self._header(chart)
         self._water()
-        self._line(chart, now)
+        # A cast or a reel on its way, if one is.
+        frame = None
+        change = self._change
+        if change is not None and _since(self._change_at) < change.seconds:
+            frame = change.at(_since(self._change_at))
+        self._line(chart, now, frame)
         self._times(chart, now)
-        self._hook_words(chart)
+        if band_only:
+            return
+        # The old words fade out as a cast or a reel starts; the new ones come
+        # once it is done.
+        if frame is not None and change is not None:
+            self._hook_words(change.before, frame.old_words, settled=False)
+        words = frame.words if frame is not None else 1.0
+        self._hook_words(HookWords.of(chart), words, settled=frame is None)
         if self._answer:
             draw.text(
                 self._answer, fonts.font("plex", 11), _box(panel.ANSWER), sea.INK, False
@@ -427,29 +544,39 @@ class SeaPanel:
             draw.text(chart.artist, fonts.font("barlow_medium", 15), box, sea.INK, True)
 
     def _water(self) -> None:
-        """The surface and the depth contours: the sea, not data."""
+        """The surface and the depth contours: the sea, not data. A current
+        moves the contours sideways, each swells and settles in its own time,
+        and the surface's waves roll by."""
         top, width = panel.SEA_TOP, panel.WIDTH
+        sea_clock, moving = self._sea, self._motion
+        breath, drift = sea_clock.cycle(9_000), sea_clock.cycle(16_000)
+        swell = sea_clock.cycle(7_000)
         for i in range(3):
             cy = top + (i + 0.6) * (panel.SEA_BOTTOM - top) / 3
-            a = 12 * (1 if i % 2 == 0 else -1)
+            swell_of = 1.0
+            dx = 0.0
+            if moving:
+                swell_of = 0.75 + 0.35 * math.sin(2 * math.pi * (breath + i * 0.17))
+                dx = math.sin(2 * math.pi * (drift + i / 3)) * 22
+            a = 12 * swell_of * (1 if i % 2 == 0 else -1)
             points = [
                 (-30, cy), (width * 0.2, cy - a), (width * 0.4, cy + a),
                 (width * 0.62, cy), (width * 0.8, cy - a * 0.8),
                 (width * 0.92, cy + a * 0.4), (width + 30, cy - a * 0.2),
             ]  # fmt: skip
             path = NSBezierPath.bezierPath()
-            path.moveToPoint_(NSMakePoint(*points[0]))
+            path.moveToPoint_(NSMakePoint(points[0][0] + dx, points[0][1]))
             for k in (1, 4):
                 path.curveToPoint_controlPoint1_controlPoint2_(
-                    NSMakePoint(*points[k + 2]),
-                    NSMakePoint(*points[k]),
-                    NSMakePoint(*points[k + 1]),
+                    NSMakePoint(points[k + 2][0] + dx, points[k + 2][1]),
+                    NSMakePoint(points[k][0] + dx, points[k][1]),
+                    NSMakePoint(points[k + 1][0] + dx, points[k + 1][1]),
                 )
             draw.stroke(path, sea.CONTOUR, 1.2)
-        # The surface: its waves, half a step up, half a step down.
+        # The surface: its waves, half a step up, half a step down, rolling by.
         step, rise = 32.0, 5.0
         surface = NSBezierPath.bezierPath()
-        sx, up = -2 * step, True
+        sx, up = -2 * step + (swell * 2 * step if moving else 0), True
         surface.moveToPoint_(NSMakePoint(sx, top))
         while sx < width + step:
             peak = top + (-rise if up else rise)
@@ -462,14 +589,33 @@ class SeaPanel:
             sx, up = sx + step, not up
         draw.stroke(surface, sea.INK, 2)
 
-    def _line(self, chart: Chart, now: int | None) -> None:
+    def _line(self, chart: Chart, now: int | None, frame: HookFrame | None) -> None:
         top, left, right = panel.SEA_TOP, panel.LINE_LEFT, panel.LINE_RIGHT
-        line_y = panel.LINE_Y
 
         def at(ms: int) -> float:
             return panel.x(ms, chart.duration_ms)
 
-        hook_x = at(chart.hook_ms) if chart.hook_ms is not None else None
+        def y_at(x: float) -> float:
+            # The current bends the line a little; everything on it goes with it.
+            return panel.LINE_Y + (line_sway(self._sea, x) if self._motion else 0)
+
+        def along(path: NSBezierPath, start: float, end: float) -> None:
+            x = start
+            while x < end:
+                following = min(end, x + 8)
+                path.lineToPoint_(NSMakePoint(following, y_at(following)))
+                x = following
+
+        # The hook: a reel takes the old pin up and away; anything else is
+        # the chart's own.
+        change = self._change
+        reeling = frame is not None and change is not None and not change.cast
+        hook_ms = change.before.ms if reeling else chart.hook_ms
+        hook_x = at(hook_ms) if hook_ms is not None else None
+        # None: in the air.
+        depth = (None if hook_x is None else 1.0) if frame is None else frame.depth
+        split = hook_x if depth is not None else None
+
         # Minutes, as soundings at the foot of the water.
         for minute in range(60_000, chart.duration_ms, 60_000):
             x = at(minute)
@@ -478,21 +624,39 @@ class SeaPanel:
         # song: solid to the hook, dotted after it, as on the phone.
         path = NSBezierPath.bezierPath()
         path.moveToPoint_(NSMakePoint(left, top))
-        path.lineToPoint_(NSMakePoint(left, line_y - 8))
+        path.lineToPoint_(NSMakePoint(left, panel.LINE_Y - 8))
         # A quarter round to the right; in a flipped view "clockwise" turns
         # the other way on the screen.
         path.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle_clockwise_(
-            NSMakePoint(left + 8, line_y - 8), 8, 180, 90, True
+            NSMakePoint(left + 8, panel.LINE_Y - 8), 8, 180, 90, True
         )
-        path.lineToPoint_(NSMakePoint(hook_x if hook_x is not None else right, line_y))
+        along(path, left + 8, split if split is not None else right)
         draw.stroke(path, sea.INK, 2)
-        if hook_x is not None and hook_x < right:
-            draw.line(hook_x, line_y, right, line_y, sea.INK, 2, dots=(3, 7))
+        if split is not None and split < right:
+            dots = NSBezierPath.bezierPath()
+            dots.moveToPoint_(NSMakePoint(split, y_at(split)))
+            along(dots, split, right)
+            draw.dotted(dots, sea.INK, 2, (3, 7))
+
+        # A cast or a reel: the hook in the air, and the splash at the surface.
+        if frame is not None and frame.flight is not None and hook_x is not None:
+            ax, ay, turn = _flight(hook_x, frame.flight)
+            with draw.turned(ax, ay + 10, turn):
+                draw.hook(ax, ay, 1)
+        if frame is not None and frame.splash is not None and hook_x is not None:
+            r = 4 + 16 * frame.splash
+            ring = NSBezierPath.bezierPathWithOvalInRect_(
+                NSMakeRect(hook_x - r, top - r, 2 * r, 2 * r)
+            )
+            draw.stroke(ring, sea.INK, 1.5, alpha=0.8 * (1 - frame.splash))
+
         # Where the listener rewound to (above) and skipped to (below).
         for ms in chart.rewinds:
-            draw.line(at(ms), line_y - 10, at(ms), line_y - 30, sea.INK, 3)
+            x = at(ms)
+            draw.line(x, y_at(x) - 10, x, y_at(x) - 30, sea.INK, 3)
         for ms in chart.skips:
-            draw.line(at(ms), line_y + 10, at(ms), line_y + 24, sea.KELP, 3)
+            x = at(ms)
+            draw.line(x, y_at(x) + 10, x, y_at(x) + 24, sea.KELP, 3)
         # Where a click would pin.
         if self._pointer_x is not None:
             draw.line(
@@ -504,15 +668,76 @@ class SeaPanel:
                 1.5,
                 alpha=0.6,
             )
-        float_x = at(now) if now is not None else None
-        if hook_x is not None:
+
+        float_x = self._float_x(at(now)) if now is not None else None
+        if depth is not None and hook_x is not None:
             # The hook hangs from the line; under the float, from the float.
             under = 0.0
             if float_x is not None:
                 under = min(1.0, max(0.0, 1 - abs(float_x - hook_x) / 20))
-            draw.hook(hook_x, line_y + 3 + 15 * under, 1)
+            hang = y_at(hook_x) + 3 + 15 * under
+            hook_y = top + (hang - top) * depth
+            if frame is None:
+                self._bubbles(hook_x, hook_y, chart.playing)
+            draw.hook(hook_x, hook_y, 1)
+            # The pin's ripple, once the hook has settled.
+            if frame is None and change is not None and change.cast:
+                after = _since(self._change_at) - change.seconds
+                if after < RIPPLE_SECONDS:
+                    q = after / RIPPLE_SECONDS
+                    radius = 8 + 44 * q
+                    ring = NSBezierPath.bezierPathWithOvalInRect_(
+                        NSMakeRect(
+                            hook_x - radius, hook_y - radius, 2 * radius, 2 * radius
+                        )
+                    )
+                    draw.stroke(ring, sea.BUOY, 2, alpha=1 - q)
+
+        # The float, where playback is: it bobs and tilts while the song plays.
         if float_x is not None:
-            draw.float_(float_x, line_y, 1)
+            float_y = y_at(float_x) + (bob(self._sea) if self._motion else 0)
+            with draw.turned(float_x, float_y, tilt(self._sea) if self._motion else 0):
+                draw.float_(float_x, float_y, 1)
+
+    def _float_x(self, target: float) -> float:
+        """Where the float is drawn: where playback is, except just after a
+        seek or a jump, when it glides there from where it was."""
+        if (
+            self._motion
+            and self._target_x is not None
+            and abs(target - self._target_x) > _LEAP
+            and self._drawn_x is not None
+        ):
+            self._glide_from = self._drawn_x - target
+            self._glide_at = time.monotonic()
+            self._gliding = True
+        self._target_x = target
+        x = target
+        if self._gliding:
+            t = _since(self._glide_at)
+            if glide_settled(self._glide_from, t):
+                self._gliding = False
+            else:
+                x = target + glide_offset(self._glide_from, t)
+        self._drawn_x = x
+        return x
+
+    def _bubbles(self, hook_x: float, hook_y: float, playing: bool) -> None:
+        """Bubbles rise from the hook while the song plays."""
+        if not self._motion or not playing:
+            return
+        rising = self._sea.cycle(7_000)
+        for k in range(3):
+            t = (rising - k * 0.09) / 0.45
+            if t < 0 or t > 1:
+                continue
+            y = hook_y - 3 - 48 * t
+            x = hook_x + 9 + math.sin(t * 2 * math.pi + k) * 3
+            r = 2.2 + 0.6 * k
+            ring = NSBezierPath.bezierPathWithOvalInRect_(
+                NSMakeRect(x - r, y - r, 2 * r, 2 * r)
+            )
+            draw.stroke(ring, sea.INK, 1.2, alpha=0.45 * (1 - t))
 
     def _times(self, chart: Chart, now: int | None) -> None:
         pointer = None
@@ -534,47 +759,53 @@ class SeaPanel:
             )
             draw.text(clock(mark.ms), font, box, value, True, center=True)
 
-    def _hook_words(self, chart: Chart) -> None:
+    def _hook_words(self, hook: HookWords, alpha: float, settled: bool) -> None:
         """What the hook is: its time, its name, and how the jump lands; a pin
         can be removed from here."""
+        if alpha <= 0:
+            return
         words = panel.HOOK_WORDS
-        if chart.hook_ms is not None:
+        if hook.ms is not None:
             draw.text(
-                clock(chart.hook_ms),
+                clock(hook.ms),
                 fonts.font("plex_medium", 20),
                 _box(panel.HOOK_TIME),
                 sea.BUOY,
                 True,
+                alpha=alpha,
             )
         else:
             words = Box(panel.PAD, words.y, words.right - panel.PAD, words.height)
         draw.text(
-            chart.hook_label,
+            hook.label,
             fonts.font("barlow", 17),
             (words.x, words.y, words.width, 22),
             sea.INK,
             True,
+            alpha=alpha,
         )
         draw.text(
-            chart.hook_detail,
+            hook.detail,
             fonts.font("barlow_medium", 14),
             (words.x, words.y + 21, words.width, 20),
             sea.INK,
             True,
-            alpha=0.75,
+            alpha=0.75 * alpha,
         )
-        if not chart.pinned:
+        if not hook.pinned:
             return
-        value = sea.INK if self._hover is Part.REMOVE_PIN else sea.BUOY
+        value = sea.INK if settled and self._hover is Part.REMOVE_PIN else sea.BUOY
         draw.text(
             "Remove pin",
             fonts.font("barlow", 14),
             _box(panel.REMOVE_PIN),
             value,
             True,
+            alpha=alpha,
             underline=True,
         )
-        self._focus_ring(Part.REMOVE_PIN, panel.REMOVE_PIN, 4)
+        if settled:
+            self._focus_ring(Part.REMOVE_PIN, panel.REMOVE_PIN, 4)
 
     def _song_button(
         self, box: Box, part: Part, control: SongControl, playing: bool
@@ -688,3 +919,18 @@ def _box(box: Box) -> tuple[float, float, float, float]:
 
 def _now_ms() -> float:
     return time.monotonic() * 1000
+
+
+def _since(moment: float) -> float:
+    """Seconds since a time.monotonic() moment."""
+    return time.monotonic() - moment
+
+
+def _flight(hook_x: float, t: float) -> tuple[float, float, float]:
+    """The hook over the water: from up to the right (0) to the surface above
+    its spot (1), turning once. Its eye's place, and how far it has turned."""
+    sx = min(panel.WIDTH - 30, hook_x + 170)
+    sy = panel.SEA_TOP - 6
+    fx = sx + (hook_x - sx) * t
+    fy = sy + (panel.SEA_TOP - sy) * t - math.sin(math.pi * t) * 48
+    return fx, fy - 10, 360 * t

@@ -4,12 +4,16 @@ The same shapes and sizes as the Windows app's Draw.cs, so the strip and the
 panel look alike on both. Coordinates go downwards, as in a flipped NSView.
 """
 
+from contextlib import contextmanager
+
 from AppKit import (
+    NSAffineTransform,
     NSBezierPath,
     NSButtLineCapStyle,
     NSColor,
     NSFontAttributeName,
     NSForegroundColorAttributeName,
+    NSGraphicsContext,
     NSLineBreakByTruncatingTail,
     NSLineBreakByWordWrapping,
     NSMakeRect,
@@ -26,6 +30,22 @@ from AppKit import (
 from Foundation import NSMakePoint, NSString
 
 from hookjump import sea
+
+
+@contextmanager
+def turned(x: float, y: float, degrees: float):
+    """Draw what is inside turned round (x, y); clockwise on the screen, as in
+    a flipped view."""
+    NSGraphicsContext.saveGraphicsState()
+    turn = NSAffineTransform.transform()
+    turn.translateXBy_yBy_(x, y)
+    turn.rotateByDegrees_(degrees)
+    turn.translateXBy_yBy_(-x, -y)
+    turn.concat()
+    try:
+        yield
+    finally:
+        NSGraphicsContext.restoreGraphicsState()
 
 
 def color(value: int, alpha: float = 1.0) -> NSColor:
@@ -65,6 +85,17 @@ def line(
     path.setLineWidth_(width)
     path.setLineCapStyle_(NSButtLineCapStyle)
     color(value, alpha).setStroke()
+    path.stroke()
+
+
+def dotted(
+    path: NSBezierPath, value: int, width: float, dots: tuple[float, float]
+) -> None:
+    """Draw a path dotted, with square-ended dots as Windows draws them."""
+    path.setLineDash_count_phase_(list(dots), 2, 0)
+    path.setLineWidth_(width)
+    path.setLineCapStyle_(NSButtLineCapStyle)
+    color(value).setStroke()
     path.stroke()
 
 

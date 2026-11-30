@@ -6,6 +6,7 @@ android/, as the Windows app does. They are loaded for hookjump alone, for as
 long as it runs: nothing is installed on the Mac.
 """
 
+from functools import lru_cache
 from pathlib import Path
 
 # Each face: its file, and the PostScript name macOS knows it by. As on the
@@ -46,8 +47,9 @@ def load() -> None:
     _loaded = True
 
 
+@lru_cache(maxsize=64)
 def font(face: str, size: float):
-    """One of FACES at this size, as an NSFont."""
+    """One of FACES at this size, as an NSFont; made once, then kept."""
     from AppKit import NSFont
 
     load()

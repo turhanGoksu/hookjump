@@ -15,6 +15,10 @@ A released version is never changed: fixes ship as a new version.
   (SIL Open Font License), shipped with the package and loaded for hookjump
   alone, so the Mac looks like the Android and Windows apps.
 - Song buttons (previous, play or pause, next) in the sea panel.
+- The sea moves in the panel as on the phone while the song plays: the
+  contours swell and drift, the line bends with the current, the float bobs,
+  tilts and glides after a seek, bubbles rise from the hook, a new pin is
+  cast in and a removed one reeled out. Nothing moves with Reduce motion on.
 
 ### Changed
 
