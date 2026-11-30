@@ -1,8 +1,8 @@
 """The shortcut recorder: press a combination, see it, and see why if it is refused.
 
 It refuses what would break something (hookjump.shortcut.why_not): a
-combination that types an everyday character on this keyboard, starts an
-accent, or that every app or the Terminal uses. The hotkeys must be released
+combination that types a character on one of the listener's keyboards, starts
+an accent, or that every app or the Terminal uses. The hotkeys must be released
 while it is open, or pressing the old one would jump instead of being recorded.
 """
 
@@ -108,13 +108,16 @@ class KeyCatcher(NSView):
         )
 
 
-def record(what: str, current: Shortcut, taken: Shortcut) -> Shortcut | None:
+def record(
+    what: str, current: Shortcut | None, taken: Shortcut | None
+) -> Shortcut | None:
     """Ask for a new shortcut for ``what``; None if the listener cancels."""
     alert = NSAlert.alloc().init()
     alert.setMessageText_(f"New shortcut to {what}")
     alert.setInformativeText_(
-        f"Now it is {current}. Combinations that would stop you typing a"
-        " character, or that every app uses, are not accepted."
+        (f"Now it is {current}. " if current else "")
+        + "Combinations that would stop you typing a character on any of your"
+        " keyboards, or that every app uses, are not accepted."
     )
     save = alert.addButtonWithTitle_("Save")
     alert.addButtonWithTitle_("Cancel")

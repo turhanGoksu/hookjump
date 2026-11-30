@@ -27,7 +27,7 @@
 | **Latest** | 0.2.0 | 0.1.0 | 0.1.0 |
 | **You need** | macOS 13 or later and the Spotify desktop app | Android 8.0 or later and the Spotify app | Windows 11 on x64 and Spotify (Microsoft Store or spotify.com) |
 | **Get it from** | PyPI: `pipx install hookjump` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.apk` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.zip` |
-| **Jump · Pin** | ⌥F · ⌥D | buttons in the notification and on the screen; a double press of the side button jumps | Ctrl+Alt+F · Ctrl+Alt+D |
+| **Jump · Pin** | ⌃⌥F · ⌃⌥D | buttons in the notification and on the screen; a double press of the side button jumps | Ctrl+Alt+F · Ctrl+Alt+D |
 | **Steps** | [Install on macOS](#install-on-macos) | [Install on Android](#install-on-android) | [Install on Windows](#install-on-windows) |
 
 ## How it works
@@ -125,8 +125,8 @@ paused.
 
 | Key | What it does |
 |---|---|
-| ⌥F | jump to the best part |
-| ⌥D | pin the spot that is playing |
+| ⌃⌥F | jump to the best part |
+| ⌃⌥D | pin the spot that is playing |
 
 After a key, a strip of the sea opens under the hook for a few seconds and
 shows what happened: the float slides to the hook, a new pin's hook comes
@@ -151,7 +151,9 @@ too; Tab, Return and Space work them, and Esc closes it.
   get their name the next time they play: Spotify names only the playing
   song, and hookjump does not go online to ask;
 - **Open at Login**;
-- **Shortcuts:** change ⌥F and ⌥D;
+- **Shortcuts:** change ⌃⌥F and ⌃⌥D; a combination that types a character
+  on any of your keyboards, starts an accent, or that every app uses is
+  refused;
 - **Forget Everything Learned…:** where you rewound or skipped to in every
   song; pins stay;
 - **Delete Everything…**;
@@ -193,7 +195,6 @@ avoids that.
 | macOS 27, Apple Silicon | tried by hand on 27.2: recording, jumps, open at login |
 | macOS 26 (Tahoe), Apple Silicon | used daily |
 | macOS 15 (Sequoia), Apple Silicon and Intel | automatic tests only |
-| macOS 15.0 and 15.1 | these refuse hotkeys with ⌥ alone, so hookjump falls back to ⌃⌥F and ⌃⌥D and says so in its menu |
 | macOS 13 and 14 | not tried |
 | Python 3.10 to 3.15 | 3.10 and 3.15 tested automatically; 3.15 used daily |
 | Spotify 1.3 | used daily |
@@ -340,14 +341,11 @@ gh attestation verify hookjump-windows-0.1.0-x64.zip --repo turhanGoksu/hookjump
 **macOS**
 
 - Spotify playing on another device, such as a phone (Spotify Connect):
-  hookjump learns from it and ⌥F moves it, while the Mac is awake with
+  hookjump learns from it and Jump moves it, while the Mac is awake with
   Spotify open. It cannot see what a phone plays offline, and a phone on
   mobile data has not been confirmed.
 - A hotkey another app also uses cannot be detected: macOS lets two apps
   register the same one. Change hookjump's under Shortcuts if they clash.
-- The recorder treats a letter typed with ⌥ as rare, like ⌥F's `ƒ`. On
-  keyboards that type their own letters with ⌥ (Polish Pro: ⌥A is `ą`), it
-  would accept such a key and take that letter away.
 
 **Android**
 

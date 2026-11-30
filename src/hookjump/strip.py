@@ -1,4 +1,4 @@
-"""What the strip shows after ⌥F or ⌥D, where, and when: kept apart from drawing.
+"""What the strip shows after a jump or a pin, where, and when: apart from drawing.
 
 The strip is a small piece of the phone's sea just under the hook: the song,
 its line, and one move. After a jump that landed, the float slides to the

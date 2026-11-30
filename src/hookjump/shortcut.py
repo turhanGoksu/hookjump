@@ -5,10 +5,14 @@ Turkish Q keyboard, "j" is the same key. Registering them is the job of an
 adapter (hookjump.adapters.carbon_hotkeys).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
-JUMP_DEFAULT = "opt+f"  # F: go to the favorite spot
-PIN_DEFAULT = "opt+d"  # D: drop anchor here (Turkish "demir at")
+# The Windows app's keys (Ctrl+Alt+F, Ctrl+Alt+D). ⌥ alone would be one key
+# less, but on a Mac it types a character with nearly every key (⌥F is "ƒ");
+# with ⌃ held nothing is typed, on any keyboard.
+JUMP_DEFAULT = "ctrl+opt+f"  # F: go to the favorite spot
+PIN_DEFAULT = "ctrl+opt+d"  # D: drop anchor here (Turkish "demir at")
 
 # macOS virtual key codes (Carbon's kVK_* constants) by key name.
 _KEYS = {
@@ -102,37 +106,57 @@ _RESERVED_TEXT = {
     "ctrl+w": "delete a word", "ctrl+l": "clear (in Terminal)",
 }  # fmt: skip
 _RESERVED = {Shortcut.parse(text): use for text, use in _RESERVED_TEXT.items()}
-_EVERYDAY = set("€₺£¥¢")  # besides ASCII
 
 
 DEFAULTS = (Shortcut.parse(JUMP_DEFAULT), Shortcut.parse(PIN_DEFAULT))
-# macOS 15.0 and 15.1 refused hotkeys whose only modifier is ⌥ (Apple undid it
-# in 15.2). Adding ⌃ keeps the same keys, one hand, and still types nothing.
-FALLBACK = (Shortcut.parse("ctrl+opt+f"), Shortcut.parse("ctrl+opt+d"))
 
 
-def pairs_to_try(
-    wanted: tuple[Shortcut, Shortcut],
-) -> list[tuple[Shortcut, Shortcut]]:
-    """The (jump, pin) pairs to register, in order, until one works.
+def to_hold(
+    wanted: tuple[Shortcut, Shortcut], types: Callable[[Shortcut], bool]
+) -> tuple[Shortcut | None, Shortcut | None]:
+    """The (jump, pin) shortcuts to register; None for one to leave alone.
 
-    Only the defaults fall back: shortcuts the listener chose are theirs, and
-    are never swapped silently; if macOS refuses them, the menu says so.
+    A chosen shortcut that types a character on one of the listener's
+    keyboards (on one added since, or chosen before the recorder refused every
+    character) is not registered, as on Windows: it would take that character
+    away. Nor is it swapped silently for another (see ``unheld``). ``types``
+    asks the keyboards; the defaults type nothing on any.
     """
-    return [wanted, FALLBACK] if wanted == DEFAULTS else [wanted]
+    jump, pin = (
+        None if key != default and types(key) else key
+        for key, default in zip(wanted, DEFAULTS, strict=True)
+    )
+    return jump, pin
+
+
+def unheld(
+    wanted: tuple[Shortcut, Shortcut], held: tuple[Shortcut | None, Shortcut | None]
+) -> str | None:
+    """What to tell the listener about the chosen shortcuts ``to_hold`` left."""
+    found = [
+        f"{key} now types a character on your keyboard"
+        for key, kept in zip(wanted, held, strict=True)
+        if kept is None
+    ]
+    if not found:
+        return None
+    them = "it" if len(found) == 1 else "them"
+    return f"{', and '.join(found)}: change {them} in Shortcuts."
 
 
 def why_not(shortcut: Shortcut, typed: str | None, dead_key: bool) -> str | None:
     """Why this shortcut would break something, or None if it is safe to take.
 
-    ``typed`` is what the key combination types on the listener's keyboard
-    layout (None if nothing), and ``dead_key`` whether it starts an accent:
-    both come from an adapter that asks macOS.
+    ``typed`` is what the key combination types on one of the listener's
+    keyboards (None if nothing), and ``dead_key`` whether it starts an accent
+    on one: both come from an adapter that asks macOS.
     """
     if shortcut in _RESERVED:
         return f"{shortcut} is {_RESERVED[shortcut]} in every app."
+    # Any character, even a rare one like ⌥F's "ƒ", as on Windows: someone
+    # types it, and a hotkey would take it from every text field.
     if dead_key:
         return f"On your keyboard {shortcut} starts an accent, as in é."
-    if typed and all(" " <= c <= "~" or c in _EVERYDAY for c in typed):
+    if typed:
         return f"On your keyboard {shortcut} types “{typed}”."
     return None

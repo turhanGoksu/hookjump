@@ -35,6 +35,7 @@ from PyObjCTools import AppHelper
 
 from hookjump import app_bundle, strip
 from hookjump.adapters.carbon_hotkeys import CarbonHotkeys, HotkeyError
+from hookjump.adapters.keyboard import types_something
 from hookjump.adapters.spotify import Spotify, SpotifyNotInstalled
 from hookjump.adapters.storage import Store, default_path
 from hookjump.adapters.turntable import SongControl
@@ -45,7 +46,7 @@ from hookjump.icon import hook_icon
 from hookjump.panel import Part
 from hookjump.panel_view import SeaPanel
 from hookjump.recorder import record
-from hookjump.shortcut import DEFAULTS, Shortcut, pairs_to_try
+from hookjump.shortcut import DEFAULTS, Shortcut, to_hold, unheld
 from hookjump.strip_view import StripWindow
 from hookjump.words import (
     DELETED_EVERYTHING,
@@ -130,6 +131,7 @@ class MenuBar:
         self._booth = booth
         self._player_problem: str | None = None
         self._hotkey_problem: str | None = None
+        self._wanted = _DEFAULTS  # the shortcuts kept; self.keys, those bound
         self._last_answer: str | None = None
         self._mood: Mood | None = None
         self._keep: list[NSObject] = []  # Objective-C targets must stay alive
@@ -271,7 +273,8 @@ class MenuBar:
         """The jump and pin keys, for the panel's buttons; none when unbound."""
         if self._hotkeys is None or self._hotkey_problem:
             return None, None
-        return str(self.keys[0]), str(self.keys[1])
+        jump, pin = self.keys
+        return (str(jump) if jump else None), (str(pin) if pin else None)
 
     def _panel_pressed(self, part: Part, ms: int | None) -> None:
         if part is Part.LINE and ms is not None:
@@ -295,7 +298,12 @@ class MenuBar:
     def fill_menu(self) -> None:
         self._menu.removeAllItems()
         self._menu_targets = []
-        notes = [self._last_answer, self._player_problem, self._hotkey_problem]
+        notes = [
+            self._last_answer,
+            self._player_problem,
+            self._hotkey_problem,
+            unheld(self._wanted, self.keys),
+        ]
         for index, note in enumerate(notes):
             if note:
                 self._note(self._menu, note if index == 0 else f"⚠︎ {note}")
@@ -342,17 +350,22 @@ class MenuBar:
         jump_key, pin_key = self.keys
         keys = NSMenu.alloc().init()
         self._action(
-            keys, f"Change the Jump Shortcut ({jump_key})…", lambda: self._change(0)
+            keys,
+            f"Change the Jump Shortcut{f' ({jump_key})' if jump_key else ''}…",
+            lambda: self._change(0),
         )
         self._action(
-            keys, f"Change the Pin Shortcut ({pin_key})…", lambda: self._change(1)
+            keys,
+            f"Change the Pin Shortcut{f' ({pin_key})' if pin_key else ''}…",
+            lambda: self._change(1),
         )
         if self.keys != _DEFAULTS:
             self._action(
                 keys, "Reset to {} and {}".format(*_DEFAULTS), self._reset_keys
             )
+        held = [f"{k} {w}" for k, w in ((jump_key, "jump"), (pin_key, "pin")) if k]
         item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-            f"Shortcuts: {jump_key} jump · {pin_key} pin", None, ""
+            f"Shortcuts: {' · '.join(held) or 'none'}", None, ""
         )
         item.setSubmenu_(keys)
         self._menu.addItem_(item)
@@ -509,13 +522,14 @@ class MenuBar:
 
     # Shortcuts --------------------------------------------------------------------
 
-    def _bind(self, keys: tuple[Shortcut, Shortcut]) -> bool:
+    def _bind(self, keys: tuple[Shortcut | None, Shortcut | None]) -> bool:
         if self._hotkeys is None:
             return False
         self._hotkeys.unbind_all()
         try:
-            self._hotkeys.bind(keys[0], self.jump)
-            self._hotkeys.bind(keys[1], self.pin)
+            for key, action in zip(keys, (self.jump, self.pin), strict=True):
+                if key is not None:
+                    self._hotkeys.bind(key, action)
         except HotkeyError as error:
             self._hotkeys.unbind_all()
             self._hotkey_problem = f"{error}. Use the command: hookjump jump"
@@ -524,19 +538,10 @@ class MenuBar:
         return True
 
     def _use(self, wanted: tuple[Shortcut, Shortcut]) -> None:
-        """Bind ``wanted``, or the fallback of the defaults, and say which."""
-        self.keys = wanted
-        for keys in pairs_to_try(wanted):
-            if self._bind(keys):
-                self.keys = keys
-                break
-        if self.keys != wanted:
-            self._last_answer = (
-                "This macOS refuses {} and {} (macOS 15.0 and 15.1 refuse ⌥ alone),"
-                " so {} and {} are used. Change them under Shortcuts.".format(
-                    *wanted, *self.keys
-                )
-            )
+        """Bind ``wanted``, but not a chosen one that would take a character."""
+        self._wanted = wanted
+        self.keys = to_hold(wanted, types_something)
+        self._bind(self.keys)
 
     def _change(self, index: int) -> None:
         old = self.keys
@@ -550,11 +555,15 @@ class MenuBar:
         keys = (new, old[1]) if index == 0 else (old[0], new)
         if self._bind(keys):
             self.keys = keys
+            wanted = list(self._wanted)
+            wanted[index] = new
+            self._wanted = (wanted[0], wanted[1])
             self._store.set_shortcut(_NAMES[index], new.to_int())
             self._last_answer = f"{new} now {('jumps', 'pins')[index]}."
         else:  # macOS refused it (15.0 and 15.1 refuse ⌥ alone): keep the old pair
             self._bind(old)
-            self._last_answer = f"macOS did not accept {new}; {old[index]} stays."
+            stays = f"; {old[index]} stays." if old[index] else "."
+            self._last_answer = f"macOS did not accept {new}{stays}"
 
     def _reset_keys(self) -> None:
         for name in _NAMES:
@@ -652,10 +661,8 @@ def run() -> int:
     NSApplication.sharedApplication().setActivationPolicy_(_ACCESSORY)
     store = Store(default_path())
     bar = MenuBar(store, Booth(store, spotify))
-    jump_key, pin_key = bar.keys
-    print(
-        f"hookjump is running: {jump_key} jumps, {pin_key} pins. Quit from the hook.",
-        flush=True,
-    )
+    held = [f"{k} {w}" for k, w in zip(bar.keys, ("jumps", "pins"), strict=True) if k]
+    keys = f": {', '.join(held)}" if held else ""
+    print(f"hookjump is running{keys}. Quit from the hook.", flush=True)
     AppHelper.runEventLoop(installInterrupt=True)
     return 0

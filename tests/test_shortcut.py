@@ -4,18 +4,21 @@ import pytest
 
 from hookjump.shortcut import (
     DEFAULTS,
-    FALLBACK,
     JUMP_DEFAULT,
     PIN_DEFAULT,
     Shortcut,
-    pairs_to_try,
+    to_hold,
+    unheld,
     why_not,
 )
 
 
 def test_the_defaults() -> None:
-    assert str(Shortcut.parse(JUMP_DEFAULT)) == "⌥F"
-    assert str(Shortcut.parse(PIN_DEFAULT)) == "⌥D"
+    # The Windows app's Ctrl+Alt+F and Ctrl+Alt+D.
+    assert str(Shortcut.parse(JUMP_DEFAULT)) == "⌃⌥F"
+    assert str(Shortcut.parse(PIN_DEFAULT)) == "⌃⌥D"
+    # The recorder would take them itself: ⌃ held, they type nothing.
+    assert all(why_not(key, None, False) is None for key in DEFAULTS)
 
 
 @pytest.mark.parametrize(
@@ -89,6 +92,10 @@ def test_key_presses_refused(key_code: int, flags: int, error: str) -> None:
         ("ctrl+r", None, False, "⌃R is history search (in Terminal) in every app."),
         ("opt+q", "@", False, "On your keyboard ⌥Q types “@”."),
         ("opt+t", "₺", False, "On your keyboard ⌥T types “₺”."),
+        # A rare character too, as on Windows: someone types it.
+        ("opt+f", "ƒ", False, "On your keyboard ⌥F types “ƒ”."),
+        ("opt+a", "ą", False, "On your keyboard ⌥A types “ą”."),  # Polish Pro
+        ("opt+space", "\xa0", False, "On your keyboard ⌥Space types “\xa0”."),
         ("opt+e", "", True, "On your keyboard ⌥E starts an accent, as in é."),
     ],
 )
@@ -99,21 +106,35 @@ def test_harmful_shortcuts_are_refused(
 
 
 @pytest.mark.parametrize(
-    ("text", "typed"),
-    [("opt+f", "ƒ"), ("opt+d", "∂"), ("opt+j", "∆"), ("ctrl+cmd+j", None),
-     ("ctrl+opt+cmd+p", None)],
-)  # fmt: skip
-def test_safe_shortcuts_pass(text: str, typed: str | None) -> None:
-    assert why_not(Shortcut.parse(text), typed, False) is None
+    "text", ["ctrl+opt+f", "ctrl+cmd+j", "ctrl+opt+cmd+p", "opt+f5", "opt+shift+up"]
+)
+def test_safe_shortcuts_pass(text: str) -> None:
+    # What each types was asked of the keyboards: nothing, on any of them.
+    assert why_not(Shortcut.parse(text), None, False) is None
 
 
-def test_the_defaults_fall_back_to_ctrl_opt() -> None:
-    assert pairs_to_try(DEFAULTS) == [DEFAULTS, FALLBACK]
-    assert [str(k) for k in FALLBACK] == ["⌃⌥F", "⌃⌥D"]
-    # The fallback must itself be a pair the recorder would accept.
-    assert all(why_not(key, None, False) is None for key in FALLBACK)
+J, K = Shortcut.parse("opt+j"), Shortcut.parse("ctrl+cmd+k")
 
 
-def test_chosen_shortcuts_are_never_swapped_silently() -> None:
-    chosen = (Shortcut.parse("ctrl+cmd+j"), Shortcut.parse("ctrl+cmd+k"))
-    assert pairs_to_try(chosen) == [chosen]
+def test_a_chosen_shortcut_that_types_is_not_held() -> None:
+    # Chosen before every character was refused, or a keyboard added since.
+    types = {J}.__contains__
+    held = to_hold((J, K), types)
+    assert held == (None, K)
+    assert unheld((J, K), held) == (
+        "⌥J now types a character on your keyboard: change it in Shortcuts."
+    )
+    L = Shortcut.parse("opt+l")  # noqa: N806
+    both = to_hold((J, L), {J, L}.__contains__)
+    assert both == (None, None)
+    assert unheld((J, L), both) == (
+        "⌥J now types a character on your keyboard, and ⌥L now types a"
+        " character on your keyboard: change them in Shortcuts."
+    )
+
+
+def test_what_types_nothing_is_held_and_the_defaults_always() -> None:
+    assert to_hold((K, DEFAULTS[1]), lambda key: False) == (K, DEFAULTS[1])
+    # The defaults are never left: the keyboards are not even asked of them.
+    assert to_hold(DEFAULTS, lambda key: True) == DEFAULTS
+    assert unheld(DEFAULTS, DEFAULTS) is None

@@ -6,7 +6,7 @@ import android.os.Bundle
 
 /**
  * What opening hookjump does: a jump while Spotify plays, so the side key set
- * to open hookjump works like the Mac's ⌥F, and the screen otherwise. The
+ * to open hookjump works like the Mac's jump key, and the screen otherwise. The
  * notification opens the screen even while music plays.
  */
 class LaunchActivity : Activity() {

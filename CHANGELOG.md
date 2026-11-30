@@ -26,6 +26,12 @@ A released version is never changed: fixes ship as a new version.
 
 ### Changed
 
+- The default shortcuts are ⌃⌥F and ⌃⌥D, the Windows app's keys: ⌥F and ⌥D
+  typed `ƒ` and `∂`. Shortcuts you chose stay; one that types a character on
+  one of your keyboards is no longer registered, and the menu says so.
+- The shortcut recorder refuses a combination that types any character, even
+  a rare one like `ƒ`, on any keyboard turned on in System Settings, not only
+  the one in use, as on Windows. Polish Pro's ⌥A (`ą`) is refused now.
 - A click on the hook opens a sea panel, as on Windows: the song as a line
   through the phone's water, where you rewound to and skipped to, the hook
   and its words, with Jump, Pin and the song buttons; a click on the line
@@ -38,12 +44,16 @@ A released version is never changed: fixes ship as a new version.
   no time, or one past the song's end, which is no longer pinned.
 - Return no longer confirms Delete Everything (or Forget Everything Learned);
   its button is red, and only a click on it deletes.
-
-- After ⌥F or ⌥D, a strip of the phone's sea under the hook shows what
+- After a jump or a pin, a strip of the phone's sea under the hook shows what
   happened, as on Windows: the float slides to the hook, a new pin's hook
   comes down, or the strip says why there is nowhere to jump. It replaces
   the line of symbols that opened next to the hook, so the menu bar stays
   narrow, also beside a MacBook's notch.
+
+### Removed
+
+- The fallback to ⌃⌥F and ⌃⌥D where macOS 15.0 and 15.1 refused ⌥ alone:
+  the defaults hold ⌃ now.
 
 ### Fixed
 
