@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.produceState
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -344,6 +346,7 @@ private fun FishingLine(chart: Chart, onUnpin: () -> Unit, onPinAt: (Long) -> Un
     // Which one is decided while composing the very frame that shows the
     // change, so no frame shows the new state before its motion starts.
     val seen = remember { arrayOf(HookWords.of(chart)) }
+    var wordsHeight by remember { mutableIntStateOf(0) } // the hook's words as laid out, in pixels
     val change = remember(chart.title, chart.hookMs, chart.pinned) {
         val before = seen[0]
         val after = HookWords.of(chart)
@@ -580,20 +583,29 @@ private fun FishingLine(chart: Chart, onUnpin: () -> Unit, onPinAt: (Long) -> Un
             if (my - top > px(22.dp) && bottom - my > px(22.dp)) BasicText(clock(minute), beforeTick(my), style = mono)
             minute += 60_000L
         }
-        // The time at the float, unless the float is at the hook: there the
-        // hook's own time says it, and the float shows where playback is.
-        if (now != null && floatY != null && (hookY == null || abs(floatY - hookY) >= px(56.dp))) {
-            BasicText(
-                clock(now),
-                at(LINE_X + 26.dp, floatY - px(11.dp)),
-                style = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink),
-            )
-        }
         // The hook's words: the old ones fade out as a cast or a reel starts,
         // the new ones come once it is done. With no hook they sit deep in the
         // water near the line's end, and make way while the float passes.
         val hintTop = bottom - px(HINT_DEPTH)
         fun wordsTop(ms: Long?) = if (ms == null) hintTop else y(ms) - px(28.dp)
+        // The time at the float, unless the float is at the hook: there the
+        // hook's own time says it, and the float shows where playback is. It
+        // also makes way while the float passes beside the hook's words, which
+        // reach well below the hook ("Remove pin"): the float itself stays.
+        if (now != null && floatY != null && (hookY == null || abs(floatY - hookY) >= px(56.dp))) {
+            val clear = chart.hookMs?.let { ms ->
+                val wordsTopPx = wordsTop(ms)
+                val gap = maxOf(wordsTopPx - (floatY + px(11.dp)), (floatY - px(11.dp)) - (wordsTopPx + wordsHeight))
+                (gap / px(12.dp)).coerceIn(0f, 1f)
+            } ?: 1f
+            if (clear > 0f) {
+                BasicText(
+                    clock(now),
+                    at(LINE_X + 26.dp, floatY - px(11.dp)).alpha(clear),
+                    style = TextStyle(fontFamily = Plex, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = Ink),
+                )
+            }
+        }
         fun clearOfFloat(ms: Long?): Float {
             if (ms != null || floatY == null) return 1f
             val gap = abs(floatY - (hintTop + px(24.dp)))
@@ -605,17 +617,24 @@ private fun FishingLine(chart: Chart, onUnpin: () -> Unit, onPinAt: (Long) -> Un
                 oldWordsAlpha * clearOfFloat(change.before.ms), wordsTop(change.before.ms), null,
             )
         }
-        WordsBlock(chart.hookMs, chart.hookLabel, chart.hookDetail, chart.pinned, wordsAlpha * clearOfFloat(chart.hookMs), wordsTop(chart.hookMs), onUnpin)
+        WordsBlock(
+            chart.hookMs, chart.hookLabel, chart.hookDetail, chart.pinned, wordsAlpha * clearOfFloat(chart.hookMs),
+            wordsTop(chart.hookMs), onUnpin, onHeight = { wordsHeight = it },
+        )
     }
 }
 
 @Composable
-private fun WordsBlock(ms: Long?, label: String, detail: String, pinned: Boolean, alpha: Float, topPx: Float, onUnpin: (() -> Unit)?) {
+private fun WordsBlock(
+    ms: Long?, label: String, detail: String, pinned: Boolean, alpha: Float, topPx: Float, onUnpin: (() -> Unit)?,
+    onHeight: (Int) -> Unit = {},
+) {
     val density = LocalDensity.current
     Column(
         Modifier
             .offset { IntOffset(with(density) { (LINE_X + 46.dp).toPx() }.roundToInt(), topPx.roundToInt()) }
             .width(220.dp)
+            .onSizeChanged { onHeight(it.height) }
             .alpha(alpha),
     ) {
         ms?.let {
