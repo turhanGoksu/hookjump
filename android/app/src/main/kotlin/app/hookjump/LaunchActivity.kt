@@ -17,7 +17,7 @@ class LaunchActivity : Activity() {
         super.onCreate(savedInstanceState)
         val playing = SpotifyTurntable(this).read()?.playing == true
         if (!(playing && Listener.connected && Listener.jump(this))) {
-            startActivity(Intent(this, MainActivity::class.java))
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         finish()
     }

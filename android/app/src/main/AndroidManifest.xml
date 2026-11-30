@@ -27,9 +27,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The screen lives in a task of its own. In the launcher's task,
+             opening hookjump again would only bring the screen forward, and
+             LaunchActivity, which jumps, would not run: the side key would
+             stop jumping once the screen had been opened. -->
         <activity
             android:name=".MainActivity"
             android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.hookjump.screen"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <receiver android:name=".Actions" android:exported="false" />
         <!-- Kept running by the system once the listener allows notification
