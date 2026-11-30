@@ -53,6 +53,7 @@ from hookjump.words import (
     NOTHING_LEAVES,
     SONG_CHANGED,
     describe_forget,
+    describe_forget_learned,
     describe_ignore,
     describe_jump,
     describe_pause,
@@ -308,8 +309,15 @@ class MenuBar:
             self._action(song, "Pin at a Time…", lambda: self._pin_typed(track))
             if self._store.pin(track) is not None:
                 self._action(song, "Remove the Pin", lambda: self._remove_pin(track))
+            ignored = self._store.is_ignored(track)
+            if not ignored:  # a song not tracked has learned nothing to forget
+                self._action(
+                    song,
+                    "Forget What Was Learned",
+                    lambda: self._forget_learned(track),
+                )
             self._action(song, "Forget This Song", lambda: self._forget(track))
-            if self._store.is_ignored(track):
+            if ignored:
                 self._action(song, "Track This Song Again", lambda: self._track(track))
             else:
                 self._action(song, "Don't Track This Song", lambda: self._ignore(track))
@@ -351,6 +359,8 @@ class MenuBar:
         login = self._action(self._menu, "Open at Login", self._toggle_login)
         bundle = self._bundle()
         login.setState_(1 if bundle and app_bundle.opens_at_login(bundle) else 0)
+        self._menu.addItem_(NSMenuItem.separatorItem())
+        self._action(self._menu, "Forget Everything Learned…", self._forget_all_learned)
         self._action(self._menu, "Delete Everything…", self._delete_everything)
         self._action(self._menu, "Quit hookjump", self.quit, key="q")
 
@@ -468,6 +478,23 @@ class MenuBar:
             else "hookjump no longer opens at login."
         )
 
+    def _forget_learned(self, track: str) -> None:
+        self._store.forget_learned(track)
+        self._last_answer = describe_forget_learned(every_song=False)
+        self._show_mood(self._booth.mood())
+
+    def _forget_all_learned(self) -> None:
+        if self._confirm(
+            "Forget what hookjump learned?",
+            "Where you rewound or skipped to in every song, and the playback"
+            " positions it learns from. Your pins, the songs you asked it not to"
+            " track and its settings stay. This cannot be undone.",
+            "Forget",
+        ):
+            self._store.forget_learned()
+            self._last_answer = describe_forget_learned(every_song=True)
+            self._show_mood(self._booth.mood())
+
     def _delete_everything(self) -> None:
         if self._confirm(
             "Delete everything hookjump knows?",
@@ -580,8 +607,12 @@ class MenuBar:
         alert.setAlertStyle_(_CRITICAL)
         alert.setMessageText_(title)
         alert.setInformativeText_(text)
-        alert.addButtonWithTitle_(button)
-        alert.addButtonWithTitle_("Cancel")
+        action = alert.addButtonWithTitle_(button)
+        alert.addButtonWithTitle_("Cancel")  # Esc
+        # Red, and not on Return: a slip of the key must not delete what
+        # cannot come back, as on Windows, where Cancel is the default.
+        action.setHasDestructiveAction_(True)
+        action.setKeyEquivalent_("")
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         return alert.runModal() == _FIRST_BUTTON
 

@@ -310,11 +310,17 @@ class Store:
             self._forget_learned(track_id)
             self._drop_unkept_names()
 
-    def forget_learned(self) -> None:
-        """Forget everything learned from listening; pins and settings stay."""
+    def forget_learned(self, track_id: str | None = None) -> None:
+        """Forget what was learned from listening, from one track or from all
+        (spec/STORAGE.md, Forgetting). Pins, ignored tracks and settings stay,
+        and learning goes on: this is for a spot learned wrong, or one the
+        listener did not mean."""
         with self._db:
-            self._db.execute("DELETE FROM seeks")
-            self._db.execute("DELETE FROM samples")
+            if track_id is None:
+                self._db.execute("DELETE FROM seeks")
+                self._db.execute("DELETE FROM samples")
+            else:
+                self._forget_learned(track_id)
             self._drop_unkept_names()
 
     def forget_all(self) -> None:

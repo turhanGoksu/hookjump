@@ -142,8 +142,9 @@ too; Tab, Return and Space work them, and Esc closes it.
 
 **Right-click the hook** (or Control-click it) for the menu:
 
-- **This Song:** pin at a typed time, remove the pin, forget the song, or
-  stop learning from it (a pin still works);
+- **This Song:** pin at a typed time, remove the pin, forget what was
+  learned from it or the whole song, or stop learning from it (a pin still
+  works);
 - **Pause Learning**;
 - **What hookjump Keeps:** every song it keeps something about, by name, and
   what: the pin, the spot it learned, or the seeks so far. Songs kept by 0.1
@@ -151,6 +152,8 @@ too; Tab, Return and Space work them, and Esc closes it.
   song, and hookjump does not go online to ask;
 - **Open at Login**;
 - **Shortcuts:** change ⌥F and ⌥D;
+- **Forget Everything Learned…:** where you rewound or skipped to in every
+  song; pins stay;
 - **Delete Everything…**;
 - **Quit hookjump**.
 

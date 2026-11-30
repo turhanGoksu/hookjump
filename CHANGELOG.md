@@ -19,6 +19,10 @@ A released version is never changed: fixes ship as a new version.
   contours swell and drift, the line bends with the current, the float bobs,
   tilts and glides after a seek, bubbles rise from the hook, a new pin is
   cast in and a removed one reeled out. Nothing moves with Reduce motion on.
+- Forget What Was Learned (This Song) and Forget Everything Learned… (the
+  menu), as on Windows: where you rewound or skipped to goes, with the
+  playback positions it was learned from; pins, songs not tracked and
+  settings stay, and learning goes on.
 
 ### Changed
 
@@ -32,6 +36,8 @@ A released version is never changed: fixes ship as a new version.
   sentences the three share are held equal by spec/vectors/words.json.
 - Pin at a Time stays open with what is wrong, as on Windows: a time that is
   no time, or one past the song's end, which is no longer pinned.
+- Return no longer confirms Delete Everything (or Forget Everything Learned);
+  its button is red, and only a click on it deletes.
 
 - After ⌥F or ⌥D, a strip of the phone's sea under the hook shows what
   happened, as on Windows: the float slides to the hook, a new pin's hook

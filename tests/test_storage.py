@@ -143,6 +143,39 @@ def test_forget_learned_keeps_pins_ignored_tracks_and_settings(store: Store) -> 
     assert store.is_ignored("c") and store.learning_paused()
 
 
+def test_forgetting_what_one_track_taught_keeps_the_rest(store: Store) -> None:
+    clock = Clock(store)
+    clock.play("a", REWIND)
+    clock.play("b", REWIND)
+    store.process()
+    store.set_pin("a", Pin(1000, False))
+    store.ignore("c")
+    store.forget_learned("a")
+    # Its seeks and samples go; its pin stays, and the other track keeps all.
+    assert store.seeks("a") == [] and store.pin("a") == Pin(1000, False)
+    assert len(store.seeks("b")) == 1
+    rows = store._db.execute("SELECT DISTINCT track_id FROM samples").fetchall()
+    assert rows == [("b",)]
+    assert store.is_ignored("c")
+    # Learning goes on: the track's next seeks are learned again.
+    clock.play("a", REWIND)
+    store.process()
+    assert len(store.seeks("a")) == 1
+
+
+def test_a_name_only_seeks_kept_goes_with_them(store: Store) -> None:
+    clock = Clock(store)
+    clock.play("a", REWIND)
+    clock.play("b", REWIND)
+    store.process()
+    store.set_pin("b", Pin(1000, False))
+    store.name("a", "A", None)
+    store.name("b", "B", None)
+    store.forget_learned("a")
+    store.forget_learned("b")
+    assert [n[0] for n in names(store)] == ["b"]  # its pin still keeps it
+
+
 def test_forget_all_leaves_an_empty_working_store(store: Store) -> None:
     clock = Clock(store)
     clock.play("a", REWIND)
