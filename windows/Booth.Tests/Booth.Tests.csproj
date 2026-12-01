@@ -13,4 +13,9 @@
     <ProjectReference Include="..\Player.Testing\Player.Testing.csproj" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
+  <!-- What hookjump says, against spec/vectors/words.json, read as Core.Tests reads its vectors. -->
+  <ItemGroup>
+    <Compile Include="..\Core.Tests\SpecVectors.cs" Link="SpecVectors.cs" />
+    <AssemblyMetadata Include="SpecVectors" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../spec/vectors'))" />
+  </ItemGroup>
 </Project>
