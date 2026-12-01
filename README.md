@@ -28,7 +28,7 @@
 
 | | macOS | Android | Windows |
 |---|---|---|---|
-| **Latest** | 0.3.0 | 0.2.1 | 0.1.0 |
+| **Latest** | 0.3.0 | 0.2.1 | 0.2.0 |
 | **You need** | macOS 13 or later and the Spotify desktop app | Android 8.0 or later and the Spotify app | Windows 11 on x64 and Spotify (Microsoft Store or spotify.com) |
 | **Get it from** | PyPI: `pipx install hookjump` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.apk` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.zip` |
 | **Jump · Pin** | ⌃⌥F · ⌃⌥D | buttons in the notification and on the screen; a double press of the side button jumps | Ctrl+Alt+F · Ctrl+Alt+D |
@@ -283,11 +283,14 @@ Apps › hookjump › Uninstall. Everything it learned goes with it.
 You need Windows 11 on an x64 PC, and Spotify from the Microsoft Store or
 from spotify.com.
 
-1. Download `hookjump-windows-0.1.0-x64.zip` from
+1. Download `hookjump-windows-0.2.0-x64.zip` from
    [Releases](https://github.com/turhanGoksu/hookjump/releases) and unzip it
    into a folder of its own that stays where it is, such as
    `%LOCALAPPDATA%\Programs\hookjump`: Open at Login starts it from there.
-   Nothing else needs installing; .NET is inside `hookjump.exe`.
+   Nothing else needs installing; .NET is inside `hookjump.exe`. To update,
+   quit hookjump first (right-click the hook, **Quit hookjump**), then unzip
+   the new version over the old one in the same folder: what it learned and
+   your settings stay.
 2. Open `hookjump.exe`. The first time, Windows may say "Windows protected
    your PC", because hookjump is not signed with a paid certificate: choose
    **More info**, then **Run anyway**.
@@ -299,11 +302,11 @@ from spotify.com.
 <summary>Check the download</summary>
 
 Compare the zip's SHA-256 with the one in the release notes
-(`Get-FileHash hookjump-windows-0.1.0-x64.zip` in PowerShell). GitHub also
+(`Get-FileHash hookjump-windows-0.2.0-x64.zip` in PowerShell). GitHub also
 attests that it built the zip from this repository; with the GitHub CLI:
 
 ```sh
-gh attestation verify hookjump-windows-0.1.0-x64.zip --repo turhanGoksu/hookjump
+gh attestation verify hookjump-windows-0.2.0-x64.zip --repo turhanGoksu/hookjump
 ```
 
 </details>
@@ -409,7 +412,7 @@ hookjump's own code, not Spotify.
 |---|---|---|
 | macOS | `v0.3.0` | a GitHub release publishes its attached wheel and sdist to PyPI ([publish.yml](.github/workflows/publish.yml)) |
 | Android | `android-v0.2.1` | the APK is built from a clean clone and signed by the maintainer |
-| Windows | `windows-v0.1.0` | CI builds the zip, the same bytes on any machine ([RELEASING.md](windows/release/RELEASING.md)) |
+| Windows | `windows-v0.2.0` | CI builds the zip, the same bytes on any machine ([RELEASING.md](windows/release/RELEASING.md)) |
 
 ## License
 
