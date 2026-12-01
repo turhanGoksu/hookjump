@@ -8,7 +8,7 @@ namespace Hookjump;
 
 /// <summary>
 /// The playing song as plain data for a drawing: the counterpart of the Mac's
-/// record sleeve (src/hookjump/sleeve.py) and the phone's fishing line.
+/// chart (src/hookjump/chart.py) and the phone's fishing line.
 /// </summary>
 /// <remarks>
 /// Where playback is, where the jump goes, where the listener rewound to and
@@ -54,7 +54,7 @@ public sealed record Chart(
                 p.Typed ? "the jump lands right there" : "the jump lands 1.5 s before it"),
             (_, { } f) => (f.TargetMs, "The part you replay most", $"learned from {f.Listens} listens"),
             // With no hook, say why: learning may be off for this song or for all.
-            _ when ignored => (null, "Not learning from this song", "a pin still works"),
+            _ when ignored => (null, "Not tracking this song", "a pin still works"),
             _ when learningPaused => (null, "Learning is paused", "a pin still works"),
             _ => (null, "Nothing learned yet", "press Pin at the part you love"),
         };

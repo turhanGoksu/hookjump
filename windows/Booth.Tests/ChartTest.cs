@@ -48,7 +48,7 @@ public class ChartTest
     public void WithNoHookItSaysWhyNothingIsLearned()
     {
         var ignored = Chart.For(Playing, null, null, [], ignored: true)!;
-        Assert.Equal(("Not learning from this song", "a pin still works"), (ignored.HookLabel, ignored.HookDetail));
+        Assert.Equal(("Not tracking this song", "a pin still works"), (ignored.HookLabel, ignored.HookDetail));
         var paused = Chart.For(Playing, null, null, [], learningPaused: true)!;
         Assert.Equal(("Learning is paused", "a pin still works"), (paused.HookLabel, paused.HookDetail));
         // A pin is still the hook, whatever is learned or not.
