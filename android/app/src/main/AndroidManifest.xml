@@ -9,7 +9,8 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
         <!-- Opening hookjump (its icon, or the side key set to open it) jumps
-             when Spotify plays, and opens the screen otherwise. It may run
+             when Spotify plays a song with somewhere to jump to, and opens
+             the screen otherwise. It may run
              over the lock screen, as the lock screen's own music controls
              already seek: it shows nothing, and the screen behind it still
              asks for the unlock. Samsung's side key asks for the unlock

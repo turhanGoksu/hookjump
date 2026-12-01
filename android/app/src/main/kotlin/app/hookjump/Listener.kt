@@ -118,6 +118,7 @@ class Listener : NotificationListenerService() {
     /** Stop listening and close the store; the system may still hold the listener bound. */
     private fun stop() {
         connected = false
+        canJump = false
         if (running === this) running = null
         val running = thread ?: return
         thread = null
@@ -152,7 +153,9 @@ class Listener : NotificationListenerService() {
             "$how: ${latest?.trackId} ${if (latest?.playing == true) "playing" else "paused"} at ${latest?.positionMs}, said at ${latest?.atMs}"
         }
         current.heard(latest)
-        val shown = current.reading?.trackId to describeTarget(current.decision())
+        val decision = current.decision()
+        canJump = decision.targetMs != null
+        val shown = current.reading?.trackId to describeTarget(decision)
         if (shown != notice && !quitting) {
             notice = shown
             Notice.show(this, current.reading?.title ?: "hookjump", shown.second)
@@ -291,6 +294,11 @@ class Listener : NotificationListenerService() {
         /** Whether the system has bound the listener in this process. */
         @Volatile
         var connected = false
+            private set
+
+        /** Whether the song on screen has a pin or a learned spot, as last heard: a jump would move it. */
+        @Volatile
+        var canJump = false
             private set
         const val DATABASE = "hookjump.db"
     }

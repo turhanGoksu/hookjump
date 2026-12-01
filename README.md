@@ -249,8 +249,9 @@ You need Android 8.0 or later and the Spotify app.
 - **Quit** in the notification stops hookjump, as on the Mac and Windows,
   until you open it again. On the lock screen it asks you to unlock first.
 - **Double-press the side button to jump.** Opening hookjump while Spotify
-  plays jumps instead of showing the screen, so a key that opens hookjump
-  becomes a jump key. On Samsung phones: Settings › Advanced features › Side
+  plays a song with a pin or a learned spot jumps instead of showing the
+  screen, so a key that opens hookjump becomes a jump key. With nowhere to
+  jump yet, it shows the screen, where you can pin. On Samsung phones: Settings › Advanced features › Side
   button › Double press › Open app › hookjump. Samsung phones ask to unlock
   first; while locked, use the notification's Jump. If hookjump is not
   running yet, the first press opens it and the next one jumps.
