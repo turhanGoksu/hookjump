@@ -43,16 +43,22 @@ public readonly record struct TimeMark(long Ms, TimeKind Kind, float Left, float
 /// <summary>
 /// The sea panel's grid and what is where on it, as data: PanelWindow draws
 /// it, and it is tested without a screen. The song runs along a line through
-/// the water, as on the strip and the Mac's menu: where the listener rewound
-/// to above it, where they skipped to below it, the hook hanging from it.
+/// the water, as on the strip: where the listener rewound to above it, where
+/// they skipped to below it, the hook hanging from it.
 /// </summary>
+/// <remarks>
+/// The Mac's grid (src/hookjump/panel.py), so the two panels look alike: wide
+/// and low, to suit a laptop's screen, with the song buttons, Jump and Pin in
+/// one row at the foot, under what the hook is. In pixels at 100 % scale,
+/// before <see cref="ScaleFor"/>.
+/// </remarks>
 public static class Panel
 {
-    public const float Width = 460, Pad = 20;
-    public const float FullHeight = 398, MessageHeight = 112;
+    public const float Width = 560, Pad = 20;
+    public const float FullHeight = 346, MessageHeight = 112;
 
     // The water and the line through it.
-    public const float SeaTop = 80, SeaBottom = 194, LineY = 134, LineLeft = 30, LineRight = 436;
+    public const float SeaTop = 80, SeaBottom = 194, LineY = 134, LineLeft = 30, LineRight = 530;
 
     /// <summary>How far above or below the line a click still pins.</summary>
     public const float Reach = 18;
@@ -64,19 +70,33 @@ public static class Panel
 
     public static readonly Box Title = new(Pad, 12, Width - 2 * Pad, 34);
     public static readonly Box Artist = new(Pad, 46, Width - 2 * Pad, 22);
-    public static readonly Box HookTime = new(Pad, 222, 62, 28);
-    public static readonly Box HookWords = new(Pad + 64, 222, 206, 40);
+    public static readonly Box HookTime = new(Pad, 224, 62, 28);
+    public static readonly Box HookWords = new(Pad + 64, 224, 220, 40);
     public static readonly Box RemovePin = new(Pad + 64, 262, 84, 20);
-    public static readonly Box Answer = new(300, 224, Width - 300 - Pad, 58);
+    public static readonly Box Answer = new(320, 226, Width - 320 - Pad, 50); // what a press did, beside the hook
 
-    // The song buttons, round, in the middle, as on the phone.
-    public const float SongButton = 40, SongGap = 28;
-    public static readonly Box Previous = new(Width / 2 - SongButton * 1.5f - SongGap, 288, SongButton, SongButton);
-    public static readonly Box PlayPause = new(Width / 2 - SongButton / 2, 288, SongButton, SongButton);
-    public static readonly Box Next = new(Width / 2 + SongButton / 2 + SongGap, 288, SongButton, SongButton);
+    // The foot: the song buttons, round, as on the phone, then Jump and Pin.
+    private const float Row = 286;
+    public const float SongButton = 40, SongGap = 12;
+    public static readonly Box Previous = new(Pad, Row + 2, SongButton, SongButton);
+    public static readonly Box PlayPause = new(Pad + SongButton + SongGap, Row + 2, SongButton, SongButton);
+    public static readonly Box Next = new(Pad + 2 * (SongButton + SongGap), Row + 2, SongButton, SongButton);
 
-    public static readonly Box Jump = new(Pad, 338, (Width - 2 * Pad - 12) / 2, 44);
-    public static readonly Box Pin = new(Pad + (Width - 2 * Pad - 12) / 2 + 12, 338, (Width - 2 * Pad - 12) / 2, 44);
+    private const float ButtonsLeft = Pad + 2 * (SongButton + SongGap) + SongButton + 20;
+    private const float Half = (Width - Pad - ButtonsLeft - 12) / 2;
+    public static readonly Box Jump = new(ButtonsLeft, Row, Half, 44);
+    public static readonly Box Pin = new(ButtonsLeft + Half + 12, Row, Half, 44);
+
+    // How big the panel is drawn: this share of its screen's usable height, so
+    // it looks the same on any screen, as on the Mac. Never so small that the
+    // times cannot be read, nor huge on a large display.
+    public const float ScreenShare = 0.31f, MinScale = 0.7f, MaxScale = 1.25f;
+
+    /// <summary>
+    /// How much of its grid's size the panel is drawn at, on a screen whose
+    /// work area (without the taskbar) is this high in pixels at 100 %.
+    /// </summary>
+    public static float ScaleFor(float usableHeight) => Math.Clamp(ScreenShare * usableHeight / FullHeight, MinScale, MaxScale);
 
     /// <summary>With nothing playing, the panel only says so, and is short.</summary>
     public static float HeightFor(bool hasChart) => hasChart ? FullHeight : MessageHeight;

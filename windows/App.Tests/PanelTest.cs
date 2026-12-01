@@ -45,11 +45,16 @@ public class PanelTest
     }
 
     [Fact]
-    public void TheSongButtonsAreRoundAndInTheMiddle()
+    public void TheSongButtonsJumpAndPinShareTheFoot()
     {
         static (float X, float Y) Middle(Box b) => (b.X + b.Width / 2, b.Y + b.Height / 2);
-        Assert.Equal(Panel.Width / 2, Middle(Panel.PlayPause).X);
+        // In a row, evenly spaced, from the left edge, then Jump and Pin.
         Assert.Equal(Middle(Panel.PlayPause).X - Middle(Panel.Previous).X, Middle(Panel.Next).X - Middle(Panel.PlayPause).X);
+        Assert.Equal(Panel.Pad, Panel.Previous.X);
+        Assert.True(Panel.Next.Right < Panel.Jump.X && Panel.Jump.X < Panel.Pin.X);
+        Assert.Equal(Panel.Width - Panel.Pad, Panel.Pin.Right);
+        // One row: the song buttons sit level with Jump and Pin.
+        Assert.Equal(Middle(Panel.PlayPause).Y, Middle(Panel.Jump).Y);
         foreach (var (box, part) in new[]
         {
             (Panel.Previous, PanelPart.Previous), (Panel.PlayPause, PanelPart.PlayPause), (Panel.Next, PanelPart.Next),
@@ -60,10 +65,36 @@ public class PanelTest
             Assert.Equal(part, Panel.Hit(x + box.Width / 2 - 1, y, true, false)); // its edge
             Assert.Equal(PanelPart.None, Panel.Hit(box.X + 2, box.Y + 2, true, false)); // a corner is outside the circle
         }
-        // Above Jump and Pin, apart from them and from the words.
-        Assert.True(Panel.PlayPause.Bottom < Panel.Jump.Y);
-        Assert.True(Panel.PlayPause.Y >= Panel.RemovePin.Bottom);
+        // Under what the hook is, and inside the panel.
+        Assert.True(Panel.Jump.Y >= Panel.RemovePin.Bottom);
         Assert.True(Panel.Jump.Bottom + Panel.Pad / 2 <= Panel.FullHeight);
+    }
+
+    [Fact]
+    public void ThePanelIsWideAndLow()
+    {
+        Assert.True(Panel.Width / Panel.FullHeight > 1.5);
+        // What a press did is said beside the hook, not over the buttons.
+        Assert.True(Panel.Answer.X >= Panel.HookWords.Right);
+        Assert.True(Panel.Answer.Bottom <= Panel.Jump.Y);
+    }
+
+    [Fact]
+    public void ThePanelTakesTheSameShareOfEveryScreen()
+    {
+        // The Mac's: a 13.6-inch MacBook Air with the Dock shown, 836 usable points.
+        Assert.Equal(0.75, Panel.ScaleFor(836), 2);
+        Assert.Equal(259, Panel.FullHeight * Panel.ScaleFor(836), 0);
+        // This PC: 1920 × 1080 at 125 %, the taskbar taking 60 of it; 816 at 100 %.
+        var usable = Placement.Logical(1020, 120);
+        Assert.Equal(816, usable);
+        var size = Panel.ScaleFor(usable);
+        Assert.Equal((512, 317), (Placement.Pixels(Panel.Width * size, 120), Placement.Pixels(Panel.FullHeight * size, 120)));
+        // A taller screen, a larger panel, in proportion.
+        Assert.Equal(1.2, Panel.ScaleFor(1200) / Panel.ScaleFor(1000), 5);
+        // Never too small to read, nor huge on a large display.
+        Assert.Equal(Panel.MinScale, Panel.ScaleFor(400));
+        Assert.Equal(Panel.MaxScale, Panel.ScaleFor(3000));
     }
 
     [Fact]

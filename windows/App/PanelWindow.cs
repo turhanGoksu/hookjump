@@ -192,14 +192,18 @@ internal sealed unsafe class PanelWindow : IDisposable
 
     // Where it is: above the clock, at the scale of the screen ---------------
 
-    /// <summary>By the clock of the hook's screen, at that screen's scale, asked anew each time: it may have changed.</summary>
+    /// <summary>
+    /// By the clock of the hook's screen, at that screen's scale and the same
+    /// share of its height as on any other, asked anew each time: it may have changed.
+    /// </summary>
     private void Place(Chart? chart)
     {
         _chart = chart;
         var (work, dpi) = Screen.Of(_monitor);
-        _scale = dpi / 96f;
-        var width = Placement.Pixels(Panel.Width, dpi);
-        var height = Placement.Pixels(Panel.HeightFor(chart is not null), dpi);
+        var size = Panel.ScaleFor(Placement.Logical(work.Bottom - work.Top, dpi));
+        _scale = dpi / 96f * size;
+        var width = Placement.Pixels(Panel.Width * size, dpi);
+        var height = Placement.Pixels(Panel.HeightFor(chart is not null) * size, dpi);
         if (width != _width || height != _height)
         {
             DropCanvas();

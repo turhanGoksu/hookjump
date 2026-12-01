@@ -12,6 +12,9 @@ public static class Placement
     /// <summary>How many of a screen's pixels a size takes, given in pixels at 100 %.</summary>
     public static int Pixels(float logical, uint dpi) => (int)MathF.Ceiling(logical * dpi / 96f);
 
+    /// <summary>A size in a screen's pixels, as pixels at 100 %.</summary>
+    public static float Logical(int pixels, uint dpi) => pixels * 96f / dpi;
+
     /// <summary>The gap from the edges of the work area: 12 pixels at 100 %.</summary>
     public static int Margin(uint dpi) => (int)(12 * dpi / 96f);
 
