@@ -14,7 +14,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "turhanGoksu" }]
 keywords = ["spotify", "music", "hotkey", "menu bar", "macos"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 7 - Inactive",
     "Environment :: MacOS X :: Cocoa",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: MacOS :: MacOS X",

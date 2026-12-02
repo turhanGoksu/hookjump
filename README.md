@@ -20,7 +20,9 @@
   <img src="https://github.com/turhanGoksu/hookjump/raw/main/docs/screenshots.png" width="860" alt="One song, The Emptiness Machine by Linkin Park, pinned at 1:07: hookjump's panel on macOS, its screen on Android and its panel on Windows">
 </p>
 
-> **Status:** early releases, used daily on its author's Mac and Android
+> **Status:** finished. hookjump does what it set out to do on macOS,
+> Android and Windows, and is no longer developed: no new features or
+> platforms are planned. It is used daily on its author's Mac and Android
 > phone; the Windows app was tried for a few days. Each platform's
 > compatibility table says what has and has not been tried.
 
@@ -354,7 +356,7 @@ gh attestation verify hookjump-windows-0.2.0-x64.zip --repo turhanGoksu/hookjump
 
 **Everywhere**
 
-- **Spotify only.** Apple Music is planned, not built.
+- **Spotify only.**
 - A pin and what was learned belong to one Spotify track. The single and the
   album release of a song are separate tracks, so neither carries over.
 
