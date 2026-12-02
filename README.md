@@ -30,7 +30,7 @@
 
 | | macOS | Android | Windows |
 |---|---|---|---|
-| **Latest** | 0.3.0 | 0.2.1 | 0.2.0 |
+| **Latest** | 0.3.1 | 0.2.1 | 0.2.0 |
 | **You need** | macOS 13 or later and the Spotify desktop app | Android 8.0 or later and the Spotify app | Windows 11 on x64 and Spotify (Microsoft Store or spotify.com) |
 | **Get it from** | PyPI: `pipx install hookjump` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.apk` | [Releases](https://github.com/turhanGoksu/hookjump/releases): the `.zip` |
 | **Jump · Pin** | ⌃⌥F · ⌃⌥D | buttons in the notification and on the screen; a double press of the side button jumps | Ctrl+Alt+F · Ctrl+Alt+D |
@@ -412,7 +412,7 @@ hookjump's own code, not Spotify.
 
 | Platform | Tag | How |
 |---|---|---|
-| macOS | `v0.3.0` | a GitHub release publishes its attached wheel and sdist to PyPI ([publish.yml](.github/workflows/publish.yml)) |
+| macOS | `v0.3.1` | a GitHub release publishes its attached wheel and sdist to PyPI ([publish.yml](.github/workflows/publish.yml)) |
 | Android | `android-v0.2.1` | the APK is built from a clean clone and signed by the maintainer |
 | Windows | `windows-v0.2.0` | CI builds the zip, the same bytes on any machine ([RELEASING.md](windows/release/RELEASING.md)) |
 

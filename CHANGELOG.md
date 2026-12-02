@@ -9,6 +9,18 @@ A released version is never changed: fixes ship as a new version.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-02
+
+The app is the same as 0.3.0; this release brings its page up to date.
+
+### Changed
+
+- hookjump is finished and no longer developed: no new features or
+  platforms are planned, and the package is marked Inactive. Apple Music is
+  no longer planned.
+- The description on PyPI is the current README: the Android 0.2.1 and
+  Windows 0.2.0 apps, with their install and update steps.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
@@ -125,7 +137,8 @@ The first release: Spotify on macOS.
 - spec/: the algorithms, the storage format and JSON test vectors, for
   implementations on other platforms.
 
-[Unreleased]: https://github.com/turhanGoksu/hookjump/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/turhanGoksu/hookjump/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/turhanGoksu/hookjump/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/turhanGoksu/hookjump/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/turhanGoksu/hookjump/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/turhanGoksu/hookjump/compare/v0.1.0...v0.1.1
